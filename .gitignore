@@ -8,3 +8,9 @@ outputs/
 *.pyc
 *.tar
 .DS_Store
+
+# --- Enhance-Pipeline (lokal, nicht ins Repo) ---
+data/
+models/
+.venv/
+.pytest_cache/

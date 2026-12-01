@@ -1,0 +1,16 @@
+# Zusatz-Abhaengigkeiten fuer die Enhance-Pipeline (Milestone 1)
+# Python 3.12, Installation via:  uv pip install -r requirements-enhance.txt
+torch==2.6.0
+torchaudio==2.6.0
+torchvision==0.21.0
+pytorch-lightning>=2.4,<2.6
+sentencepiece>=0.2.0
+av>=13.0.0
+opencv-python-headless>=4.10
+mediapipe>=0.10.14
+faster-whisper>=1.1.0
+jiwer>=3.0.4
+pandas>=2.2
+tqdm>=4.66
+soundfile>=0.12
+numpy<2.2
