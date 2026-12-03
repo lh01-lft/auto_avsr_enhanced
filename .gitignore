@@ -14,3 +14,4 @@ data/
 models/
 .venv/
 .pytest_cache/
+exp/

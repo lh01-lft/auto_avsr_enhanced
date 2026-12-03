@@ -25,6 +25,8 @@ from lightning import get_beam_search_decoder  # noqa: E402
 from preparation.data.data_module import AVSRDataLoader
 
 from .video import read_video_rgb
+from .progress import Progress
+from .preview import save_preview, mouth_roi
 
 
 class _FFmpegVideoLoader(AVSRDataLoader):
@@ -49,6 +51,8 @@ class VSRInfer:
         detector: str = "mediapipe",
         device: str | None = None,
         convert_gray: bool = False,
+        progress: Progress | None = None,
+        preview_dir: str | Path | None = None,
     ) -> None:
         # "auto" heisst: GPU wenn vorhanden, sonst CPU
         wanted = device or "auto"
@@ -78,10 +82,19 @@ class VSRInfer:
         )
         self.ckpt_path = str(ckpt_path)
         self.detector = detector
+        self.progress = progress
+        self.preview_dir = Path(preview_dir) if preview_dir else None
 
-    def decode(self, video_path: str | Path) -> VSRResult:
+    def decode(self, video_path: str | Path, utt_id: str = "", ref: str = "", asr: str = "") -> VSRResult:
         t0 = time.time()
-        frames = self.loader.load_data(str(video_path))
+        # Schritte einzeln, damit Originalbild und Landmarks fuer die Vorschau
+        # verfuegbar bleiben (load_data wuerde nur den Crop zurueckgeben).
+        raw = self.loader.load_video(str(video_path))
+        landmarks = self.loader.landmarks_detector(raw)
+        cropped = self.loader.video_process(raw, landmarks)
+        if cropped is None:
+            raise TypeError("video_process lieferte None")
+        frames = torch.as_tensor(cropped)
         # Repo-Layout: (T, H, W, C) -> (T, C, H, W), wie in datamodule/av_dataset.py
         if frames.dim() == 4:
             frames = frames.permute(0, 3, 1, 2)
@@ -96,6 +109,24 @@ class VSRInfer:
             token_ids = [int(t) for t in best["yseq"][1:]]
             ids = torch.tensor(token_ids)
             text = self.text_transform.post_process(ids).replace("<eos>", "").strip()
+        if self.preview_dir is not None and landmarks is not None:
+            mid = len(raw) // 2
+            mid_lm = landmarks[mid] if landmarks[mid] is not None else next(
+                (l for l in landmarks if l is not None), None)
+            if mid_lm is not None:
+                try:
+                    path = save_preview(
+                        raw[mid], mid_lm, cropped, self.preview_dir / f"{utt_id or 'utt'}.jpg",
+                        ref=ref, hyp=text, asr=asr,
+                    )
+                    if self.progress:
+                        x0, y0, w, h = mouth_roi(mid_lm)
+                        self.progress.emit("mouth", utt_id=utt_id, bbox=[x0, y0, w, h],
+                                           preview=str(path), text=text)
+                except Exception as exc:  # noqa: BLE001 - Vorschau darf nie das Ergebnis kippen
+                    if self.progress:
+                        self.progress.emit("warn", utt_id=utt_id, message=str(exc))
+
         return VSRResult(
             text=text,
             token_ids=token_ids,

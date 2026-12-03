@@ -324,6 +324,201 @@ impl Drop for LevelMeter {
     }
 }
 
+
+// --------------------------------------------------------------------------- //
+// Verarbeitungs-Ansicht: liest die Ereignisse, die die Python-Pipeline schreibt
+// --------------------------------------------------------------------------- //
+
+const STEPS: [(&str, &str); 4] = [
+    ("clips", "Clips schneiden (ffmpeg)"),
+    ("asr", "Transkription (faster-whisper large-v3)"),
+    ("mouth", "Mund erkennen (MediaPipe)"),
+    ("vsr", "Lippenlesen (auto_avsr)"),
+];
+
+struct Viewer {
+    progress_path: PathBuf,
+    offset: u64,
+    current_step: String,
+    i: usize,
+    n: usize,
+    preview_path: Option<PathBuf>,
+    texture: Option<(PathBuf, egui::TextureHandle)>,
+    ref_text: String,
+    asr_text: String,
+    hyp_text: String,
+    wer: Option<f64>,
+    done: bool,
+}
+
+impl Viewer {
+    fn new(progress_path: PathBuf) -> Self {
+        Self {
+            progress_path,
+            offset: 0,
+            current_step: String::new(),
+            i: 0,
+            n: 0,
+            preview_path: None,
+            texture: None,
+            ref_text: String::new(),
+            asr_text: String::new(),
+            hyp_text: String::new(),
+            wer: None,
+            done: false,
+        }
+    }
+
+    /// Neue Zeilen aus der JSONL-Datei lesen (nur der zugewachsene Teil).
+    fn poll(&mut self, ctx: &egui::Context) {
+        use std::io::{Read, Seek, SeekFrom};
+        if let Ok(mut f) = std::fs::File::open(&self.progress_path) {
+            if f.seek(SeekFrom::Start(self.offset)).is_ok() {
+                let mut buf = String::new();
+                if f.read_to_string(&mut buf).is_ok() {
+                    self.offset += buf.len() as u64;
+                    for line in buf.lines() {
+                        if let Ok(v) = serde_json::from_str::<serde_json::Value>(line) {
+                            self.apply(&v);
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(path) = self.preview_path.clone() {
+            let stale = match &self.texture {
+                Some((p, _)) => p != &path,
+                None => true,
+            };
+            if stale {
+                if let Ok(img) = image::open(&path) {
+                    let rgba = img.to_rgba8();
+                    let size = [rgba.width() as usize, rgba.height() as usize];
+                    let color = egui::ColorImage::from_rgba_unmultiplied(size, &rgba.into_raw());
+                    let tex = ctx.load_texture(path.to_string_lossy(), color, egui::TextureOptions::LINEAR);
+                    self.texture = Some((path, tex));
+                }
+            }
+        }
+    }
+
+    fn apply(&mut self, v: &serde_json::Value) {
+        let text = |key: &str| v.get(key).and_then(|x| x.as_str()).map(str::to_string);
+        match v.get("event").and_then(|e| e.as_str()).unwrap_or("") {
+            "step" => {
+                if let Some(step) = text("step") {
+                    self.current_step = step;
+                }
+                if let Some(i) = v.get("i").and_then(|x| x.as_u64()) {
+                    self.i = i as usize;
+                }
+                if let Some(n) = v.get("n").and_then(|x| x.as_u64()) {
+                    self.n = n as usize;
+                }
+                if let Some(t) = text("text") {
+                    self.asr_text = t;
+                }
+            }
+            "mouth" => {
+                self.current_step = "mouth".into();
+                if let Some(p) = text("preview") {
+                    self.preview_path = Some(PathBuf::from(p));
+                }
+                if let Some(t) = text("text") {
+                    self.hyp_text = t;
+                }
+            }
+            "utterance" => {
+                self.current_step = "vsr".into();
+                if let Some(i) = v.get("i").and_then(|x| x.as_u64()) {
+                    self.i = i as usize;
+                }
+                if let Some(n) = v.get("n").and_then(|x| x.as_u64()) {
+                    self.n = n as usize;
+                }
+                if let Some(r) = text("ref") {
+                    self.ref_text = r;
+                }
+                if let Some(a) = text("asr") {
+                    self.asr_text = a;
+                }
+                if let Some(h) = text("hyp") {
+                    self.hyp_text = h;
+                }
+            }
+            "done" => {
+                self.done = true;
+                if let Some(w) = v.get("wer").and_then(|x| x.as_f64()) {
+                    self.wer = Some(w);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn step_index(step: &str) -> usize {
+        STEPS.iter().position(|(id, _)| *id == step).unwrap_or(0)
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, palette: Palette) {
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new("VERARBEITUNG").size(11.0).color(palette.muted));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if let Some(wer) = self.wer {
+                    ui.label(egui::RichText::new(format!("WER {:.1} %", wer * 100.0))
+                        .size(16.0).color(palette.accent));
+                }
+            });
+        });
+        ui.add_space(6.0);
+
+        let active = Self::step_index(&self.current_step);
+        for (idx, (_, label)) in STEPS.iter().enumerate() {
+            let (marker, color) = if self.done || idx < active {
+                ("✓", palette.accent)
+            } else if idx == active {
+                ("▶", palette.rec)
+            } else {
+                ("·", palette.muted)
+            };
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(marker).size(14.0).color(color));
+                ui.label(egui::RichText::new(*label).size(13.0).color(if idx == active {
+                    palette.foreground
+                } else {
+                    palette.muted
+                }));
+            });
+        }
+
+        ui.add_space(6.0);
+        let frac = if self.n > 0 { self.i as f32 / self.n as f32 } else { 0.0 };
+        ui.add(egui::ProgressBar::new(frac).text(format!("{} / {}", self.i, self.n)));
+
+        ui.add_space(8.0);
+        let available = ui.available_size();
+        if let Some((_, tex)) = &self.texture {
+            let size = tex.size_vec2();
+            let scale = (available.x / size.x).min((available.y - 70.0).max(60.0) / size.y);
+            ui.add(egui::Image::new((tex.id(), size * scale)));
+        } else {
+            ui.label(egui::RichText::new("warte auf das erste Vorschaubild ...")
+                .size(13.0).color(palette.muted));
+        }
+
+        ui.add_space(6.0);
+        for (tag, value, color) in [
+            ("REF", &self.ref_text, palette.foreground),
+            ("ASR", &self.asr_text, palette.muted),
+            ("VSR", &self.hyp_text, palette.accent),
+        ] {
+            if !value.is_empty() {
+                ui.label(egui::RichText::new(format!("{tag}: {value}")).size(12.0).color(color));
+            }
+        }
+    }
+}
+
 // --------------------------------------------------------------------------- //
 // Aufnahme
 // --------------------------------------------------------------------------- //
@@ -517,6 +712,7 @@ struct App {
     process_done: Arc<AtomicBool>,
     camera_ok: bool,
     anim_start: Instant,
+    viewer: Option<Viewer>,
 }
 
 impl App {
@@ -538,6 +734,7 @@ impl App {
             process_done: Arc::new(AtomicBool::new(true)),
             camera_ok: false,
             anim_start: Instant::now(),
+            viewer: None,
         };
         app.start_idle_devices();
         app
@@ -636,11 +833,19 @@ impl App {
             return;
         };
         self.mode = Mode::Processing;
-        self.status = "Verarbeite: ASR → Clips → VSR → WER …".into();
+        self.status = "Verarbeite: Clips → Transkription → Mund-ROI → VSR → WER".into();
         self.process_done.store(false, Ordering::Relaxed);
+
+        let session_dir = repo_root().join("data/sessions").join(&session);
+        let progress_path = session_dir.join("progress.jsonl");
+        let preview_dir = session_dir.join("preview");
+        let _ = std::fs::remove_file(&progress_path);
+        self.viewer = Some(Viewer::new(progress_path.clone()));
         let status = Arc::clone(&self.process_status);
         let done = Arc::clone(&self.process_done);
         let repo = repo_root();
+        let progress_arg = progress_path.to_string_lossy().to_string();
+        let preview_arg = preview_dir.to_string_lossy().to_string();
         std::thread::spawn(move || {
             let output = Command::new(repo.join(".venv/bin/python"))
                 .current_dir(&repo)
@@ -650,6 +855,7 @@ impl App {
                 .args([
                     "-m", "enhance.cli", "all", "--session", &session, "--lang", "de", "--model",
                     "large-v3", "--ckpt", "models/vsr_trlrs3vox2_base.pth",
+                    "--progress", &progress_arg, "--preview-dir", &preview_arg,
                 ])
                 .output();
             let text = match output {
@@ -722,6 +928,14 @@ impl App {
     }
 
     fn ui_center(&mut self, ui: &mut egui::Ui) {
+        if matches!(self.mode, Mode::Processing) {
+            if let Some(viewer) = self.viewer.as_mut() {
+                viewer.poll(ui.ctx());
+                let palette = self.palette;
+                viewer.ui(ui, palette);
+                return;
+            }
+        }
         let size = ui.available_size();
         let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
         let painter = ui.painter_at(rect);

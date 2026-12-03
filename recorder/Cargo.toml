@@ -6,6 +6,8 @@ description = "Aufnahme-Fenster für den Lippenlese-Korpus (Vorschau, REC, Pegel
 
 [dependencies]
 eframe = "0.29"
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 
 [profile.release]
 opt-level = 3

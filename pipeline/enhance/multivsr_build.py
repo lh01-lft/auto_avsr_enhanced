@@ -112,7 +112,9 @@ def main() -> int:
             text = clip["transcript"].strip()
             if len(text.split()) < args.min_words:
                 continue
-            start = float(clip["start"])
+            # BEIDE Spalten sind in Frames bei 25 fps -- nicht Sekunden.
+            # (Ein 28-min-Video haette sonst Zeitmarken bis 314 min.)
+            start = float(clip["start"]) / FPS
             dur = int(clip["length"]) / FPS
             # file_path ist nur ein grobes Segment (viele Saetze darin) --
             # als Dateiname wuerden sich die Clips gegenseitig ueberschreiben.

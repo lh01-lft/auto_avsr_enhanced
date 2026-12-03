@@ -65,6 +65,10 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     corpus.extract_audio16k(session.raw, session.wav)
 
     from .asr import Transcriber, split_segments
+    from .progress import Progress
+
+    progress = Progress(args.progress)
+    progress.emit("start", session=session.session_id, steps=["clips", "asr", "vsr"])
 
     transcriber = Transcriber(model_size=args.model, device=args.device, compute_type=args.compute_type)
 
@@ -84,11 +88,14 @@ def cmd_ingest(args: argparse.Namespace) -> int:
             if dur < args.min_utt:
                 continue
             corpus.cut_clip(session.raw, seg["start"], seg["end"], vid, wav, fps=args.fps)
+            progress.emit("step", step="clips", i=idx, n=len(segs), utt_id=f"{session.session_id}_{idx:04d}")
             asr_text, asr_conf = "", 0.0
             try:
                 asr_segs, _info = transcriber.transcribe(str(wav), language=args.lang)
                 asr_text = " ".join(s.text for s in asr_segs).strip()
                 asr_conf = min((s.avg_logprob for s in asr_segs), default=0.0)
+                progress.emit("step", step="asr", i=idx, n=len(segs),
+                              utt_id=f"{session.session_id}_{idx:04d}", text=asr_text)
             except Exception as exc:  # noqa: BLE001
                 print(f"      ASR-Warnung fuer {vid.name}: {exc}")
             rows.append(
@@ -156,6 +163,8 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     corpus.write_meta(session, meta)
     _save_manifest(session, rows)
     corpus.append_jsonl(corpus.DATA_ROOT / "corpus.jsonl", rows)
+    progress.emit("ingest_done", n=len(rows), manifest=str(session.manifest))
+    progress.close()
     print(f"OK: {len(rows)} Utterances in {session.manifest}")
     return 0
 
@@ -169,22 +178,33 @@ def cmd_vsr(args: argparse.Namespace) -> int:
         rows = rows[: args.limit]
 
     from .vsr_infer import VSRInfer
+    from .progress import Progress
+
+    progress = Progress(args.progress)
+    progress.emit("start", session=args.session, steps=["mouth", "vsr"])
 
     print(f"Modell laden: {args.ckpt}")
-    engine = VSRInfer(args.ckpt, detector=args.detector, device=args.device)
+    engine = VSRInfer(args.ckpt, detector=args.detector, device=args.device,
+                      progress=progress, preview_dir=args.preview_dir)
     print("  " + json.dumps(engine.info(), ensure_ascii=False))
 
     t0 = time.time()
     for i, row in enumerate(rows, start=1):
         video = Path(corpus.REPO_ROOT) / row["video"]
         try:
-            res = engine.decode(video)
+            res = engine.decode(video, utt_id=row.get("utt_id", ""), ref=row.get("ref", ""),
+                                asr=row.get("asr", ""))
             row.update({"hyp": res.text, "vsr_frames": res.frames, "vsr_seconds": res.seconds})
+            progress.emit("utterance", i=i, n=len(rows), utt_id=row.get("utt_id"),
+                          ref=row.get("ref", ""), asr=row.get("asr", ""), hyp=res.text,
+                          seconds=res.seconds)
         except Exception as exc:  # noqa: BLE001 - eine kaputte Utterance soll den Lauf nicht killen
             row.update({"hyp": "", "vsr_error": f"{type(exc).__name__}: {exc}"})
         print(f"  [{i}/{len(rows)}] {row['utt_id']}  {res.seconds if 'res' in dir() else 0:.2f}s  {row.get('hyp', '')[:60]!r}")
 
     _save_manifest(Session(args.session), rows)
+    progress.emit("vsr_done", n=len(rows))
+    progress.close()
     print(f"OK: VSR fuer {len(rows)} Utterances in {time.time() - t0:.1f}s")
     return 0
 
@@ -222,6 +242,10 @@ def cmd_score(args: argparse.Namespace) -> int:
 
     report = session.root / "report.md"
     report.write_text("\n".join(lines) + "\n", encoding="utf8")
+
+    from .progress import Progress
+    with Progress(args.progress, append=True) as prog:
+        prog.emit("done", wer=agg.get("wer"), n_utts=agg.get("n_utts"), report=str(report))
     print("\n".join(lines[:8]))
     print(f"\nReport: {report}")
     return 0
@@ -257,6 +281,8 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--session", required=True, help="Session-ID (Verzeichnis unter data/sessions)")
         p.add_argument("--limit", type=int, default=0, help="nur die ersten N Utterances (0 = alle)")
         p.add_argument("--device", default="auto", help="auto|cuda|cpu (Weiterleitung an Whisper/VSR)")
+        p.add_argument("--progress", default=None, help="JSONL-Datei mit Fortschrittsereignissen fuer die App")
+        p.add_argument("--preview-dir", default=None, help="Verzeichnis fuer Vorschaubilder pro Aeusserung")
 
     p_ing = sub.add_parser("ingest", help="Audio extrahieren, transkribieren, Clips schneiden")
     add_common(p_ing)
