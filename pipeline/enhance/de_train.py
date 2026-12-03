@@ -113,6 +113,8 @@ def main() -> int:
                     help="Gradient Accumulation: gleicher effektiver Batch, weniger VRAM")
     ap.add_argument("--eval-every", type=int, default=2,
                     help="Validierung nur alle N Epochen (spart VRAM-Spitzen)")
+    ap.add_argument("--workers", type=int, default=8,
+                    help="parallele Ladeprozesse: Clips werden per ffmpeg dekodiert")
     ap.add_argument("--resume", type=Path, default=None,
                     help="Checkpoint, von dem aus weitertrainiert wird")
     args = ap.parse_args()
@@ -154,6 +156,20 @@ def main() -> int:
     batches = batch_by_frames(train_ds, lengths, args.batch_max_frames, shuffle=True)
     print(f"Batches pro Epoche: {len(batches)}")
 
+    # Sequenzielles Laden war der Flaschenhals: die GPU lief auf 6 %.
+    # Mit mehreren Workern wird pro Batch parallel dekodiert.
+    from torch.utils.data import DataLoader
+
+    loader_kwargs = dict(
+        batch_sampler=batches,
+        collate_fn=collate,
+        num_workers=args.workers,
+        pin_memory=device.type == "cuda",
+    )
+    if args.workers > 0:
+        loader_kwargs.update(prefetch_factor=4, persistent_workers=True)
+    train_loader = DataLoader(train_ds, **loader_kwargs)
+
     val_ds = None
     if args.val_labels and args.val_labels.exists():
         val_ds = GermanVSRDataset(args.val_labels, args.root, subset="test",
@@ -181,9 +197,9 @@ def main() -> int:
         running = {"loss": 0.0, "ctc": 0.0, "att": 0.0, "acc": 0.0, "n": 0}
         skipped = 0
         epoch_batches = batches[: args.limit_batches] if args.limit_batches else batches
-        for bi, batch_idx in enumerate(epoch_batches, start=1):
-            items = [train_ds[i] for i in batch_idx]
-            batch = collate(items)
+        for bi, batch in enumerate(train_loader, start=1):
+            if args.limit_batches and bi > args.limit_batches:
+                break
             inputs = batch["inputs"].to(device)
             labels_t = batch["targets"].to(device)
             in_lens = batch["input_lengths"]

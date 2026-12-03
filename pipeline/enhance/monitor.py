@@ -27,6 +27,33 @@ SESSIONS = DATA / "sessions"
 
 app = Flask(__name__, static_folder=None)
 
+# Remote-Trainingsrechner (VM mit durchgereichter 3070)
+import os as _os
+import subprocess as _sp
+import time as _time
+
+REMOTE_HOST = _os.environ.get("AVSR_REMOTE_HOST", "root@172.29.20.124")
+REMOTE_KEY = _os.environ.get("AVSR_REMOTE_KEY", "/home/lo/.ssh/id_ed25519_pve")
+REMOTE_REPO = _os.environ.get("AVSR_REMOTE_REPO", "/root/auto_avsr_enhanced")
+REMOTE_EXP = _os.environ.get("AVSR_REMOTE_EXP", "exp/gpu_run1")
+REMOTE_LOG = _os.environ.get("AVSR_REMOTE_LOG", "/root/train_gpu1.log")
+
+_remote_cache: dict[str, tuple[float, str]] = {}
+
+
+def _ssh(command: str, timeout: float = 10.0) -> str:
+    """Ein Kommando auf dem Trainingsrechner ausführen (BatchMode, ohne Prompt)."""
+    try:
+        res = _sp.run(
+            ["ssh", "-i", REMOTE_KEY, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+             "-o", "StrictHostKeyChecking=accept-new", "-o", f"ConnectTimeout={int(timeout)}",
+             REMOTE_HOST, command],
+            capture_output=True, text=True, timeout=timeout + 5,
+        )
+        return res.stdout if res.returncode == 0 else f"__FEHLER__ {res.stderr.strip()[:300]}"
+    except (_sp.SubprocessError, OSError) as exc:
+        return f"__FEHLER__ {type(exc).__name__}: {exc}"
+
 
 def _read_jsonl(path: Path) -> list[dict]:
     if not path.exists():
@@ -227,6 +254,92 @@ def api_sources() -> Response:
     return jsonify(out)
 
 
+@app.get("/api/remote")
+def api_remote() -> Response:
+    """GPU-Auslastung, Temperatur und Trainingsfortschritt der 3070-VM."""
+    cache_key = "remote"
+    now = _time.time()
+    cached = _remote_cache.get(cache_key)
+    if cached and now - cached[0] < 2.5:
+        return jsonify(json.loads(cached[1]))
+
+    cmd = (
+        'echo "---GPU"; nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total,'
+        'temperature.gpu,power.draw,clocks.sm --format=csv,noheader,nounits; '
+        'echo "---RUN"; pgrep -f enhance.de_train >/dev/null && echo 1 || echo 0; '
+        f'echo "---HIST"; cat {REMOTE_REPO}/{REMOTE_EXP}/history.json 2>/dev/null || echo "[]"; '
+        f'echo "---LOG"; tail -n 25 {REMOTE_LOG} 2>/dev/null; '
+        f'echo "---CKPT"; ls -1 {REMOTE_REPO}/{REMOTE_EXP}/*.pth 2>/dev/null; '
+        'echo "---LOAD"; cat /proc/loadavg; free -m | awk "/^Mem:/{print $3, $2}"; '
+        'echo "---UPTIME"; uptime -p'
+    )
+    raw = _ssh(cmd)
+    if raw.startswith("__FEHLER__"):
+        payload = {"online": False, "error": raw.replace("__FEHLER__", "").strip()}
+        return jsonify(payload)
+
+    sections: dict[str, list[str]] = {}
+    current = None
+    for line in raw.splitlines():
+        if line.startswith("---") and line[3:].isalpha():
+            current = line[3:]
+            sections[current] = []
+        elif current:
+            sections[current].append(line)
+
+    gpu = None
+    if sections.get("GPU") and "," in sections["GPU"][0]:
+        parts = [p.strip() for p in sections["GPU"][0].split(",")]
+        try:
+            gpu = {
+                "name": parts[0],
+                "util": float(parts[1]),
+                "mem_used": float(parts[2]),
+                "mem_total": float(parts[3]),
+                "temp": float(parts[4]),
+                "power": float(parts[5]) if parts[5].replace(".", "").isdigit() else None,
+                "clock": float(parts[6]) if parts[6].replace(".", "").isdigit() else None,
+            }
+        except (IndexError, ValueError):
+            gpu = None
+
+    try:
+        history = json.loads("\n".join(sections.get("HIST", ["[]"])))
+    except json.JSONDecodeError:
+        history = []
+
+    payload = {
+        "online": True,
+        "host": REMOTE_HOST,
+        "gpu": gpu,
+        "running": (sections.get("RUN") or ["0"])[0].strip() == "1",
+        "history": history,
+        "log": [l for l in sections.get("LOG", []) if l.strip() and "Warning" not in l][-18:],
+        "checkpoints": [l.strip() for l in sections.get("CKPT", []) if l.strip()],
+        "load": (sections.get("LOAD") or [""])[0],
+        "uptime": (sections.get("UPTIME") or [""])[0],
+    }
+    _remote_cache[cache_key] = (now, json.dumps(payload))
+    return jsonify(payload)
+
+
+@app.get("/api/system")
+def api_system() -> Response:
+    """Lokaler Rechner: Last und Speicher."""
+    try:
+        load = Path("/proc/loadavg").read_text().split()[:3]
+        mem = {}
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            key, value = line.split(":", 1)
+            mem[key] = int(value.split()[0])
+        total = mem.get("MemTotal", 1) / 1e6
+        avail = mem.get("MemAvailable", 0) / 1e6
+        return jsonify({"load": [float(x) for x in load], "mem_total": round(total, 1),
+                        "mem_used": round(total - avail, 1)})
+    except (OSError, ValueError):
+        return jsonify({"load": [], "mem_total": 0, "mem_used": 0})
+
+
 @app.get("/api/corpus")
 def api_corpus() -> Response:
     labels = DATA / "labels" / "all.csv"
@@ -280,12 +393,15 @@ INDEX_HTML = r"""<!doctype html>
 :root{--bg:#1e1e2e;--surface:#313244;--fg:#cdd6f4;--muted:#7f849c;--accent:#89b4fa;--rec:#ff5f5f;--ok:#a6e3a1;--warn:#f9e2af;}
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
-header{display:flex;gap:10px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--surface);position:sticky;top:0;background:var(--bg);z-index:5}
-h1{font-size:15px;margin:0 14px 0 0;letter-spacing:.08em;text-transform:uppercase}
-.tab{padding:6px 14px;border-radius:999px;background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer}
+header{display:flex;gap:8px;align-items:center;padding:11px 18px;border-bottom:1px solid var(--surface);position:sticky;top:0;background:var(--bg);z-index:5;flex-wrap:wrap}
+h1{font-size:15px;margin:0 12px 0 0;letter-spacing:.08em;text-transform:uppercase}
+.pane{padding:7px 18px;border-radius:999px;background:var(--surface);border:1px solid transparent;color:var(--muted);cursor:pointer;font-weight:600}
+.pane.active{background:var(--accent);color:#1e1e2e}
+.tab{padding:5px 12px;border-radius:999px;background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer;font-size:13px}
 .tab.active{background:var(--surface);color:var(--fg);border-color:var(--accent)}
 .badge{padding:2px 8px;border-radius:999px;background:var(--surface);font-size:12px}
 .badge.rec{background:var(--rec);color:#1e1e2e;font-weight:700}
+.badge.ok{background:var(--ok);color:#1e1e2e;font-weight:700}
 main{display:grid;grid-template-columns:240px 1fr;min-height:calc(100vh - 56px)}
 aside{border-right:1px solid var(--surface);padding:12px;overflow:auto;max-height:calc(100vh - 56px)}
 aside.hidden{display:none}
@@ -296,7 +412,8 @@ main.wide{grid-template-columns:1fr}
 section{padding:16px 20px}
 .stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .stat{background:var(--surface);border-radius:8px;padding:10px 14px;min-width:110px}
-.stat b{display:block;font-size:20px}.stat span{color:var(--muted);font-size:11px;text-transform:uppercase}
+.stat b{display:block;font-size:22px}.stat span{color:var(--muted);font-size:11px;text-transform:uppercase}
+.stat.hot b{color:var(--rec)}.stat.cool b{color:var(--ok)}
 .clip{display:grid;grid-template-columns:300px 1fr;gap:14px;background:var(--surface);border-radius:8px;padding:12px;margin-bottom:12px}
 .clip img,.clip video{width:100%;border-radius:6px;background:#000}
 .row{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
@@ -304,7 +421,7 @@ section{padding:16px 20px}
 .wer.good{background:var(--ok);color:#1e1e2e}.wer.mid{background:var(--warn);color:#1e1e2e}.wer.bad{background:var(--rec);color:#1e1e2e}
 .txt{margin:4px 0;font-size:13px}.txt b{display:inline-block;width:38px;color:var(--muted);font-size:11px}
 .meta{color:var(--muted);font-size:11px;font-family:ui-monospace,monospace}
-#log{font-family:ui-monospace,monospace;font-size:11px;max-height:240px;overflow:auto;background:#11111b;border-radius:8px;padding:10px}
+pre{font-family:ui-monospace,monospace;font-size:11.5px;background:#11111b;border-radius:8px;padding:12px;max-height:340px;overflow:auto;margin:0}
 input,button{background:var(--surface);color:var(--fg);border:1px solid #45475a;border-radius:6px;padding:6px 10px;font:inherit}
 button{cursor:pointer}button:hover{border-color:var(--accent)}
 .pipe{display:flex;gap:8px;margin-bottom:14px}
@@ -316,49 +433,124 @@ button{cursor:pointer}button:hover{border-color:var(--accent)}
 a{color:var(--accent)}
 table{width:100%;border-collapse:collapse;font-size:12px}
 td,th{padding:5px 8px;border-bottom:1px solid #45475a;text-align:left}
+.bar{height:8px;border-radius:4px;background:#45475a;overflow:hidden;margin-top:6px}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.bar.hot>i{background:var(--rec)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:1000px){.split{grid-template-columns:1fr}}
 </style></head><body>
 <header>
   <h1>liprec monitoring</h1>
-  <button class="tab active" data-view="sessions" onclick="setView('sessions')">Sessions</button>
-  <button class="tab" data-view="corpus" onclick="setView('corpus')">Trainingskorpus</button>
-  <button class="tab" data-view="sources" onclick="setView('sources')">Downloads</button>
-  <button class="tab" data-view="catalog" onclick="setView('catalog')">Katalog</button>
+  <button class="pane active" data-pane="local" onclick="setPane('local')">Lokal</button>
+  <button class="pane" data-pane="remote" onclick="setPane('remote')">Remote · 3070</button>
+  <span id="subtabs">
+    <button class="tab active" data-view="sessions" onclick="setView('sessions')">Sessions</button>
+    <button class="tab" data-view="corpus" onclick="setView('corpus')">Trainingskorpus</button>
+    <button class="tab" data-view="sources" onclick="setView('sources')">Downloads</button>
+    <button class="tab" data-view="catalog" onclick="setView('catalog')">Katalog</button>
+  </span>
   <span class="badge" id="state">bereit</span>
-  <input id="q" placeholder="suchen …" oninput="onSearch()" style="margin-left:auto;width:220px">
+  <input id="q" placeholder="suchen …" oninput="onSearch()" style="margin-left:auto;width:200px">
 </header>
 <main id="main">
   <aside id="side"><div id="sessions"></div></aside>
   <section id="content"></section>
 </main>
 <script>
-let VIEW='sessions', CURRENT=null, CLIPS=[], SESSIONS=[], SEARCH='', COFFSET=0;
+let PANE='local', VIEW='sessions', CURRENT=null, CLIPS=[], SEARCH='', COFFSET=0;
 const fmt=(v,d=1)=>v==null?'–':Number(v).toFixed(d);
 const werClass=w=>w==null?'':(w<0.15?'good':w<0.4?'mid':'bad');
 const esc=t=>(t||'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
 
-function setView(v){VIEW=v;location.hash=v;SEARCH='';COFFSET=0;document.getElementById('q').value='';
+function setPane(p){PANE=p;
+  document.querySelectorAll('.pane').forEach(b=>b.classList.toggle('active',b.dataset.pane===p));
+  document.getElementById('subtabs').style.display = p==='local'?'inline':'none';
+  const q=document.getElementById('q'); q.style.display = p==='local'?'inline':'none';
+  document.getElementById('side').classList.toggle('hidden', p!=='local' || VIEW!=='sessions');
+  document.getElementById('main').classList.toggle('wide', p!=='local' || VIEW!=='sessions');
+  render();}
+function setView(v){VIEW=v;SEARCH='';COFFSET=0;
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
   document.getElementById('side').classList.toggle('hidden', v!=='sessions');
   document.getElementById('main').classList.toggle('wide', v!=='sessions');
   render();}
-function onSearch(){SEARCH=document.getElementById('q').value.toLowerCase();COFFSET=0;render();}
+function onSearch(){SEARCH=document.getElementById('q').value.toLowerCase();COFFSET=0;
+  if(PANE==='local'&&VIEW==='sessions')renderClips();else render();}
 
 async function render(){
+  if(PANE==='remote') return renderRemote();
   if(VIEW==='sessions') return renderSessions();
   if(VIEW==='corpus') return renderCorpus();
   if(VIEW==='sources') return renderSources();
   return renderCatalog();
 }
+
+/* ---------- REMOTE (3070) ---------- */
+async function renderRemote(){
+  const d = await (await fetch('/api/remote')).json();
+  const c = document.getElementById('content');
+  if(!d.online){
+    c.innerHTML=`<div class="stats"><div class="stat"><b>offline</b><span>3070-vm</span></div></div>
+      <pre>${esc(d.error||'nicht erreichbar')}</pre>`;
+    return;
+  }
+  const g=d.gpu||{};
+  const last=(d.history||[]).slice(-1)[0]||{};
+  const ep=(d.history||[]).length;
+  const total=30;
+  const tmpColor = g.temp==null?'':(g.temp>=82?'hot':(g.temp<65?'cool':''));
+  const utilColor = g.util==null?'':(g.util>85?'':'');
+  c.innerHTML=`
+   <div class="row" style="margin-bottom:12px">
+     <b style="font-size:15px">${g.name||'GPU'}</b>
+     <span class="badge ${d.running?'rec':'ok'}">${d.running?'Training läuft':'kein Training'}</span>
+     <span class="meta">${esc(d.host)} · ${esc(d.uptime||'')}</span>
+   </div>
+
+   <div class="stats">
+     <div class="stat"><b>${g.util==null?'–':fmt(g.util,0)+' %'}</b><span>GPU-Auslastung</span>
+       <div class="bar"><i style="width:${g.util||0}%"></i></div></div>
+     <div class="stat"><b>${g.mem_used==null?'–':fmt(g.mem_used/1024,1)+' / '+fmt(g.mem_total/1024,1)+' GB'}</b><span>VRAM</span>
+       <div class="bar"><i style="width:${g.mem_used&&g.mem_total?(g.mem_used/g.mem_total*100):0}%"></i></div></div>
+     <div class="stat ${tmpColor}"><b>${g.temp==null?'–':fmt(g.temp,0)+' °C'}</b><span>Temperatur</span>
+       <div class="bar ${g.temp>=82?'hot':''}"><i style="width:${g.temp?Math.min(100,g.temp/95*100):0}%"></i></div></div>
+     <div class="stat"><b>${g.power==null?'–':fmt(g.power,0)+' W'}</b><span>Leistung</span></div>
+     <div class="stat"><b>${g.clock==null?'–':fmt(g.clock,0)+' MHz'}</b><span>Takt</span></div>
+   </div>
+
+   <div class="split">
+     <div>
+       <h3 style="font-size:13px;color:var(--muted)">Training</h3>
+       <div class="stats">
+         <div class="stat"><b>${ep} / ${total}</b><span>Epochen</span>
+           <div class="bar"><i style="width:${(ep/total*100).toFixed(0)}%"></i></div></div>
+         <div class="stat"><b>${last.loss==null?'–':fmt(last.loss,2)}</b><span>Loss</span></div>
+         <div class="stat"><b>${last.acc==null?'–':fmt(last.acc*100,1)+' %'}</b><span>Decoder-Acc</span></div>
+         <div class="stat"><b>${last.val_wer==null?'–':fmt(last.val_wer*100,1)+' %'}</b><span>val-WER</span></div>
+       </div>
+       <h3 style="font-size:13px;color:var(--muted)">Checkpoints</h3>
+       <div class="meta">${(d.checkpoints||[]).map(esc).join('<br>')||'noch keine'}</div>
+       <h3 style="font-size:13px;color:var(--muted);margin-top:14px">VM-Last</h3>
+       <div class="meta">load ${esc(d.load||'')}</div>
+     </div>
+     <div>
+       <h3 style="font-size:13px;color:var(--muted)">Trainings-Log (live)</h3>
+       <pre>${esc((d.log||[]).join('\n'))||'kein Log'}</pre>
+     </div>
+   </div>`;
+}
+
+/* ---------- LOKAL ---------- */
 async function renderSessions(){
-  SESSIONS = await (await fetch('/api/sessions')).json();
+  const sys = await (await fetch('/api/system')).json();
+  const SESSIONS = await (await fetch('/api/sessions')).json();
   document.getElementById('sessions').innerHTML = SESSIONS.map(s=>`<div class="sess ${s.id===CURRENT?'active':''}" onclick="openSession('${s.id}')">
      <div>${s.id}</div><small>${s.n} Clips · ${fmt(s.duration)} s · WER ${s.wer==null?'–':fmt(s.wer*100)+' %'}</small></div>`).join('')||'<small>keine</small>';
-  document.getElementById('state').textContent=SESSIONS.some(s=>s.processing)?'verarbeitet …':'bereit';
-  document.getElementById('state').className='badge'+(SESSIONS.some(s=>s.processing)?' rec':'');
+  document.getElementById('state').textContent='lokal · load '+((sys.load||[]).join(' ')||'–');
   if(!CURRENT&&SESSIONS.length) return openSession(SESSIONS[0].id);
   if(CURRENT) await loadSession(CURRENT);
 }
-async function openSession(id){CURRENT=id;await renderSessions();await loadSession(id);await loadLogs(id);}
+async function openSession(id){CURRENT=id;await renderSessions();await loadLogs(id);}
 async function loadSession(id){
   const d=await(await fetch('/api/session/'+id)).json();CLIPS=d.clips;const s=d.summary;
   document.getElementById('content').innerHTML=`
@@ -448,9 +640,9 @@ async function renderCatalog(){
      <td><a href="https://www.youtube.com/watch?v=${v.video}" target="_blank">YouTube</a></td></tr>`).join('')}
    </table>`;
 }
-const hash=location.hash.replace('#','');
-if(['sessions','corpus','sources','catalog'].includes(hash)) setView(hash); else render();
-setInterval(()=>{if(VIEW==='sessions'&&CURRENT)loadSession(CURRENT);},4000);
+setPane(location.hash.replace('#','')==='remote'?'remote':'local');
+setInterval(()=>{ if(PANE==='remote') renderRemote();
+  else if(VIEW==='sessions'&&CURRENT) loadSession(CURRENT); },4000);
 </script></body></html>
 """
 
