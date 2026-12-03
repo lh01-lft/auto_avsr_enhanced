@@ -46,3 +46,48 @@ def read_video_rgb(path: str | Path, max_frames: int | None = None) -> np.ndarra
     if n == 0:
         raise RuntimeError(f"keine Frames gelesen aus {path}")
     return np.frombuffer(raw[: n * frame_bytes], dtype=np.uint8).reshape(n, height, width, 3)
+
+
+def read_video_rgb_range(
+    path: str | Path, start: float = 0.0, duration: float | None = None
+) -> np.ndarray:
+    """Frames ab ``start`` (Sekunden), optional ``duration`` lang.
+
+    Sucht vor dem Input (schnell) und schneidet danach exakt, damit die
+    Bildanzahl zur Tonspur passt.
+    """
+    width, height, _fps = probe_video(path)
+    cmd = ["ffmpeg", "-v", "error"]
+    if start > 0:
+        cmd += ["-ss", f"{start:.3f}"]
+    cmd += ["-i", str(path)]
+    if duration:
+        cmd += ["-t", f"{duration:.3f}"]
+    cmd += ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+    frame_bytes = width * height * 3
+    n = len(raw) // frame_bytes
+    if n == 0:
+        return np.zeros((0, height, width, 3), dtype=np.uint8)
+    return np.frombuffer(raw[: n * frame_bytes], dtype=np.uint8).reshape(n, height, width, 3)
+
+
+def write_video_rgb(path: str | Path, frames: np.ndarray, fps: int = 25) -> Path:
+    """Frames (T, H, W, 3) als H.264-Video schreiben -- ohne torchvision/PyAV."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if frames.size == 0:
+        raise RuntimeError(f"keine Frames zum Schreiben fuer {path}")
+    height, width = frames.shape[1:3]
+    cmd = [
+        "ffmpeg", "-y", "-v", "error",
+        "-f", "rawvideo", "-pix_fmt", "rgb24",
+        "-s", f"{width}x{height}", "-r", str(fps),
+        "-i", "-",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+        str(path),
+    ]
+    proc = subprocess.run(cmd, input=frames.astype(np.uint8).tobytes(), capture_output=True)
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffmpeg-Schreibfehler: {proc.stderr[-500:]!r}")
+    return path

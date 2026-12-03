@@ -1,0 +1,22 @@
+# Runde 6 – Frei sprechen (Label kommt aus der ASR, nicht aus dem Prompt).
+# Diese Zeilen sind Fragen und Impulse: Du sprichst frei 20-40 Sekunden,
+# danach markierst du mit N. Das liefert natuerliche Sprache statt Vorlesen –
+# mit Fuellwoertern, Pausen und Selbstkorrekturen, wie sie ein Modell spaeter
+# auch hoert.
+
+Erzähl mir, was du heute bisher gemacht hast.
+Beschreibe den Raum, in dem du gerade sitzt.
+Was hast du zuletzt gekocht oder gegessen?
+Erzähl von einer Reise, an die du dich gern erinnerst.
+Was war diese Woche gut, was war nervig?
+Erkläre kurz, woran du gerade arbeitest.
+Beschreibe deinen Weg zur Arbeit.
+Was würdest du machen, wenn du morgen frei hättest?
+Erzähl etwas, das du erst spät gelernt hast.
+Was hat dich in den letzten Wochen überrascht?
+Beschreibe ein Problem, das dich gerade beschäftigt.
+Erkläre einem Kind, wie ein Fahrrad funktioniert.
+Was ist dein Lieblingsort in dieser Stadt und warum?
+Erzähl von einem Film oder Buch, das dich beeindruckt hat.
+Was würdest du jemandem raten, der gerade anfängt zu programmieren?
+Beschreibe, wie du morgens in den Tag startest.

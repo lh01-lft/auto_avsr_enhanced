@@ -1,0 +1,24 @@
+# English control set (20 sentences).
+# Purpose: the existing model is English, so these takes give an immediately
+# meaningful WER and verify framing, lighting and clip cutting.
+
+I don't think that is going to work the way you expect.
+We should probably leave before the traffic gets worse.
+Can you tell me where the nearest station is?
+She said she would call me back this afternoon.
+The meeting was moved to Thursday at half past nine.
+I have been working on this project for almost three weeks.
+Please close the window, it is getting cold in here.
+He bought a new laptop because the old one kept crashing.
+If we take the early train, we will be there by noon.
+That was the best meal I have had in a long time.
+Could you speak a little more slowly, please?
+The numbers in the second table do not match the report.
+I think we forgot to turn off the lights downstairs.
+They arrived late because the bus broke down.
+Let me know as soon as you have finished the review.
+This is the third time the printer has stopped working.
+We need about twenty minutes to set everything up.
+She is reading a book about the history of medicine.
+I would rather walk than wait for another bus.
+Thank you for the quick answer, that helped a lot.

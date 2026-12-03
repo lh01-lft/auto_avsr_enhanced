@@ -1,0 +1,20 @@
+# Runde 5 – Lange Saetze mit Kontext (je eine Zeile).
+# VSR braucht Kontext, weil viele Woerter dieselben Mundbilder haben
+# (Homophenen). Lange Saetze zwingen das Modell, den Satz zu verstehen.
+
+Ich habe gestern beim Aufräumen einen alten Brief gefunden, den ich vor Jahren von meiner Großmutter bekommen hatte, und ich habe ihn sofort gelesen.
+Wenn wir den Zug um acht nehmen, sind wir kurz nach zehn in Hamburg und können noch vor dem Mittagessen beim Kunden sein, falls nichts dazwischenkommt.
+Der Techniker hat gesagt, dass der Fehler wahrscheinlich am Kabel liegt, aber er müsse trotzdem noch einmal kommen, um das ganze Gerät zu prüfen.
+Es war eigentlich nicht geplant, aber weil das Wetter so gut war, sind wir spontan an den See gefahren und haben dort den ganzen Nachmittag verbracht.
+Ich verstehe gut, dass du frustriert bist, aber wir sollten trotzdem ruhig besprechen, was beim nächsten Mal anders laufen soll.
+Die neue Kollegin arbeitet seit zwei Wochen bei uns und hat schon zwei Projekte übernommen, die vorher niemand machen wollte.
+Bevor wir eine Entscheidung treffen, sollten wir die Zahlen noch einmal genau anschauen, denn die letzte Auswertung hatte einen Fehler.
+Er hat mir am Telefon erklärt, wie ich den Kaffeevollautomaten entkalke, aber ich habe die Hälfte davon leider wieder vergessen.
+Am Freitagabend waren wir bei Freunden eingeladen, und obwohl wir eigentlich früh gehen wollten, sind wir erst nach Mitternacht nach Hause gekommen.
+Wenn du das Paket bis Donnerstag abschickst, wird es vermutlich pünktlich ankommen, sonst dauert es über das Wochenende.
+Im Sommer fahren wir mit dem Wohnmobil nach Italien, und diesmal nehmen wir ausnahmsweise die Autobahn statt der kleinen Bergstraßen.
+Der Arzt meinte, ich solle mich eine Woche schonen und viel trinken, damit die Erkältung nicht wieder auf die Lunge schlägt.
+Das Meeting wurde zwei Mal verschoben, weil der Vortragende krank war, und jetzt soll es ausgerechnet am Freitag um acht Uhr stattfinden.
+Sie konnte sich den Namen einfach nicht merken, obwohl sie das Gespräch als äußerst angenehm und hilfreich beschrieben hat.
+Nach dem Umzug mussten wir feststellen, dass der neue Vermieter die Heizung noch nicht abgelesen hatte, sodass wir das erste Jahr unnötig viel bezahlt haben.
+Ich hätte nie gedacht, dass ich einmal gerne früh aufstehe, aber seit ich nicht mehr bis zwei Uhr nachts arbeite, geht es mir deutlich besser.
