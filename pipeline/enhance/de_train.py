@@ -105,6 +105,10 @@ def main() -> int:
     ap.add_argument("--eval-items", type=int, default=24)
     ap.add_argument("--max-clip-frames", type=int, default=300,
                     help="laengste erlaubte Aeusserung in Frames (12 s)")
+    ap.add_argument("--grad-accum", type=int, default=4,
+                    help="Gradient Accumulation: gleicher effektiver Batch, weniger VRAM")
+    ap.add_argument("--eval-device", default="cpu",
+                    help="Validierung auf cpu rechnen, damit die GPU nicht doppelt belastet wird")
     ap.add_argument("--resume", type=Path, default=None,
                     help="Checkpoint, von dem aus weitertrainiert wird")
     args = ap.parse_args()
@@ -186,20 +190,24 @@ def main() -> int:
             try:
                 with torch.autocast(device_type=device.type, enabled=amp_enabled):
                     loss, loss_ctc, loss_att, acc = model(inputs, in_lens, labels_t)
+                loss = loss / args.grad_accum
+                scaler.scale(loss).backward()
+                if (bi % args.grad_accum) == 0:
+                    scaler.unscale_(optimizer)
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
+                    scaler.step(optimizer)
+                    scaler.update()
+                optimizer.zero_grad(set_to_none=True)
             except torch.cuda.OutOfMemoryError:
-                # Ein zu langer Batch darf den Lauf nicht beenden.
+                # Batch ueberspringen und den Speicherhaushalt verkleinern.
                 skipped += 1
                 optimizer.zero_grad(set_to_none=True)
-                del inputs, labels_t
                 torch.cuda.empty_cache()
+                if skipped % 3 == 0:
+                    args.batch_max_frames = max(60, int(args.batch_max_frames * 0.75))
+                    print(f"  VRAM knapp -> Batch-Frames auf {args.batch_max_frames} reduziert")
                 print(f"  Batch {bi} uebersprungen (VRAM), insgesamt {skipped}")
                 continue
-            optimizer.zero_grad(set_to_none=True)
-            scaler.scale(loss).backward()
-            scaler.unscale_(optimizer)
-            torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
-            scaler.step(optimizer)
-            scaler.update()
             global_step += 1
 
             running["loss"] += float(loss)
@@ -223,7 +231,7 @@ def main() -> int:
             "skipped_oom": skipped,
         }
         if val_ds and beam:
-            ev = evaluate(model, beam, text_tf, val_ds, device, args.eval_items)
+            ev = evaluate(model, beam, text_tf, val_ds, torch.device(args.eval_device), args.eval_items)
             entry["val_wer"] = ev["wer"]
             entry["val_samples"] = ev["samples"]
             if ev["wer"] is not None and ev["wer"] < best_wer:
