@@ -29,6 +29,7 @@ class GermanVSRDataset(Dataset):
         subset: str = "train",
         max_frames: int = 1600,
         min_frames_per_token: int = 2,
+        max_frames_per_clip: int = 300,
     ) -> None:
         self.root = Path(root)
         self.transform = VideoTransform(subset)
@@ -43,6 +44,9 @@ class GermanVSRDataset(Dataset):
                 if not ids:
                     continue
                 frames = int(float(parts[2]))
+                # Ausreisser nach oben kosten unverhaeltnismaessig VRAM
+                if frames > max_frames_per_clip:
+                    continue
                 # Zu viele Tokens fuer zu wenige Frames macht CTC unloesbar und
                 # die Loss explodiert (espnet bestraft das mit 1e10).
                 if frames < len(ids) * min_frames_per_token:

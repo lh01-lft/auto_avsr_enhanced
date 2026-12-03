@@ -59,14 +59,27 @@ class VSRInfer:
         if wanted == "auto":
             wanted = "cuda" if torch.cuda.is_available() else "cpu"
         self.device = torch.device(wanted)
-        self.text_transform = TextTransform()
-        self.token_list = self.text_transform.token_list
-
         state = torch.load(str(ckpt_path), map_location="cpu", weights_only=True)
         if isinstance(state, dict) and "state_dict" in state and isinstance(state["state_dict"], dict):
             state = state["state_dict"]
         if isinstance(state, dict) and "model_state_dict" in state:
             state = state["model_state_dict"]
+
+        # Vokabular am Checkpoint erkennen: 5049 = englisch (LRS3-SPM),
+        # 4002 = unser deutsches SPM. So funktioniert derselbe Code fuer beide.
+        odim = int(state["decoder.output_layer.weight"].shape[0])
+        if odim == 5049:
+            self.text_transform = TextTransform()
+        else:
+            from .de_text import TextTransformDe
+
+            self.text_transform = TextTransformDe()
+            if self.text_transform.vocab_size != odim:
+                raise ValueError(
+                    f"Checkpoint hat {odim} Klassen, deutsches Vokabular "
+                    f"{self.text_transform.vocab_size} -- passt nicht"
+                )
+        self.token_list = self.text_transform.token_list
 
         self.model = E2E(len(self.token_list), "video", ctc_weight=0.1)
         self.model.load_state_dict(state)

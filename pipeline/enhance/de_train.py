@@ -103,6 +103,10 @@ def main() -> int:
     ap.add_argument("--device", default="auto")
     ap.add_argument("--limit-batches", type=int, default=0, help="0 = alles (Smoke-Test)")
     ap.add_argument("--eval-items", type=int, default=24)
+    ap.add_argument("--max-clip-frames", type=int, default=300,
+                    help="laengste erlaubte Aeusserung in Frames (12 s)")
+    ap.add_argument("--resume", type=Path, default=None,
+                    help="Checkpoint, von dem aus weitertrainiert wird")
     args = ap.parse_args()
 
     if args.device == "auto":
@@ -117,6 +121,11 @@ def main() -> int:
     if args.ckpt_init and args.ckpt_init.exists():
         loaded, missing = load_transfer_weights(model, args.ckpt_init)
         print(f"Transfer: {loaded} Tensoren aus {args.ckpt_init.name} uebernommen, {missing} Encoder-Tensoren fehlen")
+    if args.resume and args.resume.exists():
+        state = torch.load(str(args.resume), map_location="cpu", weights_only=True)
+        model.load_state_dict(state)
+        print(f"Fortsetzen von {args.resume}")
+
     if args.freeze_encoder:
         frozen = 0
         for name, param in model.named_parameters():
@@ -130,7 +139,8 @@ def main() -> int:
 
     beam = get_beam_search_decoder(model, text_tf.token_list) if args.eval_items else None
 
-    train_ds = GermanVSRDataset(args.labels, args.root, subset="train")
+    train_ds = GermanVSRDataset(args.labels, args.root, subset="train",
+                                max_frames_per_clip=args.max_clip_frames)
     lengths = scan_lengths(args.labels)
     print(f"Trainingsclips: {len(train_ds)}")
     batches = batch_by_frames(train_ds, lengths, args.batch_max_frames, shuffle=True)
@@ -138,7 +148,8 @@ def main() -> int:
 
     val_ds = None
     if args.val_labels and args.val_labels.exists():
-        val_ds = GermanVSRDataset(args.val_labels, args.root, subset="test")
+        val_ds = GermanVSRDataset(args.val_labels, args.root, subset="test",
+                                  max_frames_per_clip=args.max_clip_frames)
         print(f"Validierungsclips: {len(val_ds)}")
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay, betas=(0.9, 0.98))
@@ -160,6 +171,7 @@ def main() -> int:
         model.train()
         t0 = time.time()
         running = {"loss": 0.0, "ctc": 0.0, "att": 0.0, "acc": 0.0, "n": 0}
+        skipped = 0
         epoch_batches = batches[: args.limit_batches] if args.limit_batches else batches
         for bi, batch_idx in enumerate(epoch_batches, start=1):
             items = [train_ds[i] for i in batch_idx]
@@ -171,8 +183,17 @@ def main() -> int:
             for group in optimizer.param_groups:
                 group["lr"] = args.lr * lr_at(global_step)
 
-            with torch.autocast(device_type=device.type, enabled=amp_enabled):
-                loss, loss_ctc, loss_att, acc = model(inputs, in_lens, labels_t)
+            try:
+                with torch.autocast(device_type=device.type, enabled=amp_enabled):
+                    loss, loss_ctc, loss_att, acc = model(inputs, in_lens, labels_t)
+            except torch.cuda.OutOfMemoryError:
+                # Ein zu langer Batch darf den Lauf nicht beenden.
+                skipped += 1
+                optimizer.zero_grad(set_to_none=True)
+                del inputs, labels_t
+                torch.cuda.empty_cache()
+                print(f"  Batch {bi} uebersprungen (VRAM), insgesamt {skipped}")
+                continue
             optimizer.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
@@ -199,6 +220,7 @@ def main() -> int:
             "loss_att": round(running["att"] / n, 4),
             "acc": round(running["acc"] / n, 4),
             "seconds": round(time.time() - t0, 1),
+            "skipped_oom": skipped,
         }
         if val_ds and beam:
             ev = evaluate(model, beam, text_tf, val_ds, device, args.eval_items)
