@@ -737,6 +737,22 @@ impl App {
             viewer: None,
         };
         app.start_idle_devices();
+
+        // Demo-/Skript-Modus: Session vorwaehlen und optional direkt verarbeiten
+        if let Ok(session) = std::env::var("LIPREC_SESSION") {
+            if !session.is_empty() {
+                app.last_session = Some(session.clone());
+                app.session_info = session.clone();
+                let progress = repo_root()
+                    .join("data/sessions")
+                    .join(&session)
+                    .join("progress.jsonl");
+                app.viewer = Some(Viewer::new(progress));
+                if std::env::var("LIPREC_PROCESS").is_ok() {
+                    app.process_last();
+                }
+            }
+        }
         app
     }
 
@@ -852,11 +868,23 @@ impl App {
                 .env("PYTHONPATH", repo.join("pipeline"))
                 .env("HF_HOME", "/home/lo/tmp/.hf-cache")
                 .env("MPLCONFIGDIR", "/home/lo/tmp/.mplconfig")
-                .args([
-                    "-m", "enhance.cli", "all", "--session", &session, "--lang", "de", "--model",
-                    "large-v3", "--ckpt", "models/vsr_trlrs3vox2_base.pth",
-                    "--progress", &progress_arg, "--preview-dir", &preview_arg,
-                ])
+                .args({
+                    let mut a = vec![
+                        "-m".to_string(), "enhance.cli".to_string(), "all".to_string(),
+                        "--session".to_string(), session.clone(),
+                        "--lang".to_string(), "de".to_string(),
+                        "--model".to_string(), "large-v3".to_string(),
+                        "--ckpt".to_string(), "models/vsr_trlrs3vox2_base.pth".to_string(),
+                        "--progress".to_string(), progress_arg.clone(),
+                        "--preview-dir".to_string(), preview_arg.clone(),
+                    ];
+                    // Auf Wunsch CPU erzwingen (z. B. wenn parallel trainiert wird)
+                    if let Ok(device) = std::env::var("LIPREC_CLI_DEVICE") {
+                        a.push("--device".to_string());
+                        a.push(device);
+                    }
+                    a
+                })
                 .output();
             let text = match output {
                 Ok(out) if out.status.success() => {
