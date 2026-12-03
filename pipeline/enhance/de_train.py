@@ -89,12 +89,17 @@ def main() -> int:
     ap.add_argument("--ckpt-init", type=Path, default=REPO_ROOT / "models/vsr_trlrs3vox2_base.pth")
     ap.add_argument("--exp-dir", type=Path, default=REPO_ROOT / "exp/de_v1")
     ap.add_argument("--epochs", type=int, default=10)
-    ap.add_argument("--batch-max-frames", type=int, default=1600)
+    ap.add_argument("--batch-max-frames", type=int, default=800)
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--warmup-epochs", type=int, default=1)
     ap.add_argument("--weight-decay", type=float, default=0.05)
     ap.add_argument("--ctc-weight", type=float, default=0.1)
     ap.add_argument("--grad-clip", type=float, default=10.0)
+    ap.add_argument("--freeze-encoder", action="store_true", default=True,
+                    help="Encoder einfrieren: spart massiv VRAM (8-GB-Karten)")
+    ap.add_argument("--no-freeze-encoder", dest="freeze_encoder", action="store_false")
+    ap.add_argument("--amp", action="store_true", default=True, help="Mixed Precision (fp16)")
+    ap.add_argument("--no-amp", dest="amp", action="store_false")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--limit-batches", type=int, default=0, help="0 = alles (Smoke-Test)")
     ap.add_argument("--eval-items", type=int, default=24)
@@ -112,7 +117,16 @@ def main() -> int:
     if args.ckpt_init and args.ckpt_init.exists():
         loaded, missing = load_transfer_weights(model, args.ckpt_init)
         print(f"Transfer: {loaded} Tensoren aus {args.ckpt_init.name} uebernommen, {missing} Encoder-Tensoren fehlen")
+    if args.freeze_encoder:
+        frozen = 0
+        for name, param in model.named_parameters():
+            if name.startswith(("frontend.", "proj_encoder.", "encoder.")):
+                param.requires_grad_(False)
+                frozen += param.numel()
+        print(f"Encoder eingefroren: {frozen/1e6:.0f} Mio. Parameter")
     model.to(device)
+    amp_enabled = bool(args.amp) and device.type == "cuda"
+    scaler = torch.cuda.amp.GradScaler(enabled=amp_enabled)
 
     beam = get_beam_search_decoder(model, text_tf.token_list) if args.eval_items else None
 
@@ -157,11 +171,14 @@ def main() -> int:
             for group in optimizer.param_groups:
                 group["lr"] = args.lr * lr_at(global_step)
 
-            loss, loss_ctc, loss_att, acc = model(inputs, in_lens, labels_t)
+            with torch.autocast(device_type=device.type, enabled=amp_enabled):
+                loss, loss_ctc, loss_att, acc = model(inputs, in_lens, labels_t)
             optimizer.zero_grad(set_to_none=True)
-            loss.backward()
+            scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
-            optimizer.step()
+            scaler.step(optimizer)
+            scaler.update()
             global_step += 1
 
             running["loss"] += float(loss)

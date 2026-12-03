@@ -93,7 +93,8 @@ def main() -> int:
 
     rows = list(csv.DictReader(open(args.csv, encoding="utf8")))
     by_video: dict[str, list[dict]] = defaultdict(list)
-    for row in rows:
+    for i, row in enumerate(rows):
+        row["_idx"] = i
         by_video[row["file_path"].split("/")[0]].append(row)
 
     jobs: list[tuple] = []
@@ -113,7 +114,11 @@ def main() -> int:
                 continue
             start = float(clip["start"])
             dur = int(clip["length"]) / FPS
-            jobs.append((str(path), clip["file_path"].replace("/", "_"), start, dur, text, str(args.out)))
+            # file_path ist nur ein grobes Segment (viele Saetze darin) --
+            # als Dateiname wuerden sich die Clips gegenseitig ueberschreiben.
+            clip_idx = int(clip.get("_idx", 0))
+            name = f"{video}_{clip_idx:06d}"
+            jobs.append((str(path), name, start, dur, text, str(args.out)))
             if args.limit_clips and len(jobs) >= args.limit_clips:
                 break
         if args.limit_clips and len(jobs) >= args.limit_clips:
