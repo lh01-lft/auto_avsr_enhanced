@@ -44,6 +44,14 @@ def _read_jsonl(path: Path) -> list[dict]:
     return out
 
 
+def _text_for(parts: list[str]) -> str:
+    p = DATA / parts[0] / parts[1].replace("cstm_video_seg24s", "cstm_text_seg24s").replace(".mp4", ".txt")
+    try:
+        return p.read_text(encoding="utf8")
+    except OSError:
+        return ""
+
+
 def _rel(path: Path) -> str | None:
     try:
         return str(path.relative_to(REPO_ROOT))
@@ -126,6 +134,99 @@ def api_logs(sid: str) -> Response:
     return jsonify(events[-400:])
 
 
+_CATALOG: dict | None = None
+
+
+def _catalog() -> dict:
+    """Einmalig den kompletten deutschen MultiVSR-Katalog einlesen."""
+    global _CATALOG
+    if _CATALOG is not None:
+        return _CATALOG
+    path = Path("/home/lo/tmp/multivsr_de.csv")
+    clips_per_video: dict[str, int] = {}
+    frames_per_video: dict[str, int] = {}
+    total_clips = 0
+    total_frames = 0
+    if path.exists():
+        import csv as _csv
+
+        with open(path, encoding="utf8") as fh:
+            for row in _csv.DictReader(fh):
+                vid = row["file_path"].split("/")[0]
+                clips_per_video[vid] = clips_per_video.get(vid, 0) + 1
+                try:
+                    frames = int(row["length"])
+                except ValueError:
+                    frames = 0
+                frames_per_video[vid] = frames_per_video.get(vid, 0) + frames
+                total_clips += 1
+                total_frames += frames
+    top = sorted(clips_per_video.items(), key=lambda kv: -kv[1])[:300]
+    _CATALOG = {
+        "available": path.exists(),
+        "total_clips": total_clips,
+        "total_hours": round(total_frames / 25 / 3600, 1),
+        "total_videos": len(clips_per_video),
+        "top": [
+            {"video": vid, "clips": n, "minutes": round(frames_per_video.get(vid, 0) / 25 / 60, 1)}
+            for vid, n in top
+        ],
+    }
+    return _CATALOG
+
+
+@app.get("/api/catalog")
+def api_catalog() -> Response:
+    cat = _catalog()
+    return jsonify({**cat, "top": cat["top"][:120]})
+
+
+@app.get("/api/sources")
+def api_sources() -> Response:
+    """Heruntergeladene Originalvideos mit Anzahl extrahierter Clips."""
+    import subprocess
+
+    raw = Path("/home/lo/tmp/multivsr-raw")
+    counts: dict[str, int] = {}
+    labels = DATA / "labels" / "all.csv"
+    if labels.exists():
+        with open(labels, encoding="utf8") as fh:
+            for line in fh:
+                parts = line.split(",")
+                if len(parts) > 1:
+                    name = Path(parts[1]).name
+                    vid = name.rsplit("_", 1)[0]
+                    counts[vid] = counts.get(vid, 0) + 1
+    out = []
+    if raw.exists():
+        for f in sorted(raw.iterdir()):
+            if f.suffix.lower() not in (".mkv", ".mp4", ".webm"):
+                continue
+            vid = f.stem.split(".")[0]
+            duration = None
+            try:
+                duration = float(
+                    subprocess.run(
+                        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                         "-of", "default=noprint_wrappers=1:nokey=1", str(f)],
+                        capture_output=True, text=True, timeout=15,
+                    ).stdout.strip() or 0
+                )
+            except (ValueError, subprocess.SubprocessError):
+                pass
+            out.append(
+                {
+                    "video": vid,
+                    "file": _rel(f),
+                    "size_mb": round(f.stat().st_size / 1e6, 1),
+                    "duration": round(duration / 60, 1) if duration else None,
+                    "clips": counts.get(vid, 0),
+                    "youtube": f"https://www.youtube.com/watch?v={vid}",
+                }
+            )
+    return jsonify(out)
+
+
 @app.get("/api/corpus")
 def api_corpus() -> Response:
     labels = DATA / "labels" / "all.csv"
@@ -138,13 +239,19 @@ def api_corpus() -> Response:
                 parts = [p.strip() for p in line.strip().split(",")]
                 if len(parts) >= 4:
                     rows.append(parts)
-    limit = int(request.args.get("limit", 60))
+    query = (request.args.get("q") or "").lower()
+    limit = int(request.args.get("limit", 30))
     offset = int(request.args.get("offset", 0))
+    if query:
+        rows = [
+            r for r in rows
+            if query in (Path(r[1]).name.lower()) or query in _text_for(r).lower()
+        ]
     page = rows[offset : offset + limit]
     items = []
     for parts in page:
-        vid = REPO_ROOT / parts[0] / parts[1]
-        text_path = REPO_ROOT / parts[0] / parts[1].replace("cstm_video_seg24s", "cstm_text_seg24s").replace(".mp4", ".txt")
+        vid = DATA / parts[0] / parts[1]
+        text_path = DATA / parts[0] / parts[1].replace("cstm_video_seg24s", "cstm_text_seg24s").replace(".mp4", ".txt")
         items.append(
             {
                 "clip": Path(parts[1]).name,
@@ -154,7 +261,8 @@ def api_corpus() -> Response:
                 "tokens": len(parts[3].split()),
             }
         )
-    return jsonify({"summary": summary, "total": len(rows), "offset": offset, "items": items})
+    return jsonify({"summary": summary, "total": len(rows), "offset": offset,
+                    "limit": limit, "items": items})
 
 
 @app.get("/files/<path:relpath>")
@@ -169,145 +277,180 @@ INDEX_HTML = r"""<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <title>liprec – Monitoring</title>
 <style>
-:root{--bg:#1e1e2e;--surface:#313244;--fg:#cdd6f4;--muted:#6c7086;--accent:#89b4fa;--rec:#ff5f5f;--ok:#a6e3a1;}
+:root{--bg:#1e1e2e;--surface:#313244;--fg:#cdd6f4;--muted:#7f849c;--accent:#89b4fa;--rec:#ff5f5f;--ok:#a6e3a1;--warn:#f9e2af;}
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
-header{display:flex;gap:16px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--surface);position:sticky;top:0;background:var(--bg);z-index:5}
-h1{font-size:16px;margin:0;letter-spacing:.08em;text-transform:uppercase}
+header{display:flex;gap:10px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--surface);position:sticky;top:0;background:var(--bg);z-index:5}
+h1{font-size:15px;margin:0 14px 0 0;letter-spacing:.08em;text-transform:uppercase}
+.tab{padding:6px 14px;border-radius:999px;background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer}
+.tab.active{background:var(--surface);color:var(--fg);border-color:var(--accent)}
 .badge{padding:2px 8px;border-radius:999px;background:var(--surface);font-size:12px}
 .badge.rec{background:var(--rec);color:#1e1e2e;font-weight:700}
-main{display:grid;grid-template-columns:250px 1fr;min-height:calc(100vh - 60px)}
-aside{border-right:1px solid var(--surface);padding:12px;overflow:auto;max-height:calc(100vh - 60px)}
-.sess{padding:9px 10px;border-radius:6px;cursor:pointer;margin-bottom:4px;background:transparent}
-.sess:hover{background:var(--surface)}
-.sess.active{background:var(--surface);outline:1px solid var(--accent)}
+main{display:grid;grid-template-columns:240px 1fr;min-height:calc(100vh - 56px)}
+aside{border-right:1px solid var(--surface);padding:12px;overflow:auto;max-height:calc(100vh - 56px)}
+aside.hidden{display:none}
+main.wide{grid-template-columns:1fr}
+.sess{padding:9px 10px;border-radius:6px;cursor:pointer;margin-bottom:4px}
+.sess:hover{background:var(--surface)}.sess.active{background:var(--surface);outline:1px solid var(--accent)}
 .sess small{display:block;color:var(--muted);font-size:11px}
 section{padding:16px 20px}
 .stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.stat{background:var(--surface);border-radius:8px;padding:10px 14px;min-width:120px}
-.stat b{display:block;font-size:20px}
-.stat span{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
-.clip{display:grid;grid-template-columns:280px 1fr;gap:14px;background:var(--surface);border-radius:8px;padding:12px;margin-bottom:12px}
-video{width:100%;border-radius:6px;background:#000}
+.stat{background:var(--surface);border-radius:8px;padding:10px 14px;min-width:110px}
+.stat b{display:block;font-size:20px}.stat span{color:var(--muted);font-size:11px;text-transform:uppercase}
+.clip{display:grid;grid-template-columns:300px 1fr;gap:14px;background:var(--surface);border-radius:8px;padding:12px;margin-bottom:12px}
+.clip img,.clip video{width:100%;border-radius:6px;background:#000}
 .row{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .wer{font-weight:700;padding:1px 8px;border-radius:999px;font-size:12px}
-.wer.good{background:var(--ok);color:#1e1e2e}.wer.mid{background:#f9e2af;color:#1e1e2e}.wer.bad{background:var(--rec);color:#1e1e2e}
-.txt{margin:4px 0;font-size:13px}
-.txt b{display:inline-block;width:38px;color:var(--muted);font-weight:600;font-size:11px}
+.wer.good{background:var(--ok);color:#1e1e2e}.wer.mid{background:var(--warn);color:#1e1e2e}.wer.bad{background:var(--rec);color:#1e1e2e}
+.txt{margin:4px 0;font-size:13px}.txt b{display:inline-block;width:38px;color:var(--muted);font-size:11px}
 .meta{color:var(--muted);font-size:11px;font-family:ui-monospace,monospace}
-#log{font-family:ui-monospace,monospace;font-size:11px;color:var(--muted);max-height:220px;overflow:auto;background:#11111b;border-radius:8px;padding:10px}
+#log{font-family:ui-monospace,monospace;font-size:11px;max-height:240px;overflow:auto;background:#11111b;border-radius:8px;padding:10px}
 input,button{background:var(--surface);color:var(--fg);border:1px solid #45475a;border-radius:6px;padding:6px 10px;font:inherit}
 button{cursor:pointer}button:hover{border-color:var(--accent)}
-.pipe{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.pipe{display:flex;gap:8px;margin-bottom:14px}
 .pipe div{background:var(--surface);border-radius:999px;padding:4px 12px;font-size:12px;color:var(--muted)}
 .pipe div.on{color:#1e1e2e;background:var(--accent);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.card{background:var(--surface);border-radius:8px;padding:10px;font-size:12px}
+.card video{width:100%;border-radius:6px;margin-bottom:6px}
+a{color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+td,th{padding:5px 8px;border-bottom:1px solid #45475a;text-align:left}
 </style></head><body>
 <header>
   <h1>liprec monitoring</h1>
+  <button class="tab active" data-view="sessions" onclick="setView('sessions')">Sessions</button>
+  <button class="tab" data-view="corpus" onclick="setView('corpus')">Trainingskorpus</button>
+  <button class="tab" data-view="sources" onclick="setView('sources')">Downloads</button>
+  <button class="tab" data-view="catalog" onclick="setView('catalog')">Katalog</button>
   <span class="badge" id="state">bereit</span>
-  <button onclick="load()">Neu laden</button>
-  <button onclick="toggleLog()">Log</button>
-  <input id="filter" placeholder="Clips filtern (Text)" oninput="renderClips()" style="margin-left:auto;width:260px">
+  <input id="q" placeholder="suchen …" oninput="onSearch()" style="margin-left:auto;width:220px">
 </header>
-<main>
-  <aside id="sessions"></aside>
-  <section>
-    <div class="stats" id="stats"></div>
-    <div class="pipe" id="pipe"></div>
-    <div id="clips"></div>
-    <div id="corpus"></div>
-    <h3 style="font-size:13px;color:var(--muted)">Ereignis-Log</h3>
-    <div id="log"></div>
-  </section>
+<main id="main">
+  <aside id="side"><div id="sessions"></div></aside>
+  <section id="content"></section>
 </main>
 <script>
-let SESSIONS=[], CURRENT=null, CLIPS=[], showLog=true;
-const fmt=(v,d=1)=>v==null?"–":Number(v).toFixed(d);
-const werClass=w=>w==null?"":(w<0.15?"good":w<0.4?"mid":"bad");
+let VIEW='sessions', CURRENT=null, CLIPS=[], SESSIONS=[], SEARCH='', COFFSET=0;
+const fmt=(v,d=1)=>v==null?'–':Number(v).toFixed(d);
+const werClass=w=>w==null?'':(w<0.15?'good':w<0.4?'mid':'bad');
+const esc=t=>(t||'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
 
-async function load(){
+function setView(v){VIEW=v;location.hash=v;SEARCH='';COFFSET=0;document.getElementById('q').value='';
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+  document.getElementById('side').classList.toggle('hidden', v!=='sessions');
+  document.getElementById('main').classList.toggle('wide', v!=='sessions');
+  render();}
+function onSearch(){SEARCH=document.getElementById('q').value.toLowerCase();COFFSET=0;render();}
+
+async function render(){
+  if(VIEW==='sessions') return renderSessions();
+  if(VIEW==='corpus') return renderCorpus();
+  if(VIEW==='sources') return renderSources();
+  return renderCatalog();
+}
+async function renderSessions(){
   SESSIONS = await (await fetch('/api/sessions')).json();
-  const box = document.getElementById('sessions');
-  box.innerHTML = SESSIONS.map(s=>`<div class="sess ${s.id===CURRENT?'active':''}" onclick="openSession('${s.id}')">
-     <div>${s.id}</div><small>${s.n} Clips · ${fmt(s.duration)} s · WER ${s.wer==null?'–':fmt(s.wer*100)+' %'}</small></div>`).join('') || '<small>keine Sessions</small>';
-  document.getElementById('state').textContent = SESSIONS.some(s=>s.processing)?'verarbeitet …':'bereit';
-  document.getElementById('state').className = 'badge' + (SESSIONS.some(s=>s.processing)?' rec':'');
-  if(!CURRENT && SESSIONS.length) openSession(SESSIONS[0].id);
-  else if(CURRENT) { await loadSession(CURRENT); }
-  loadCorpus();
+  document.getElementById('sessions').innerHTML = SESSIONS.map(s=>`<div class="sess ${s.id===CURRENT?'active':''}" onclick="openSession('${s.id}')">
+     <div>${s.id}</div><small>${s.n} Clips · ${fmt(s.duration)} s · WER ${s.wer==null?'–':fmt(s.wer*100)+' %'}</small></div>`).join('')||'<small>keine</small>';
+  document.getElementById('state').textContent=SESSIONS.some(s=>s.processing)?'verarbeitet …':'bereit';
+  document.getElementById('state').className='badge'+(SESSIONS.some(s=>s.processing)?' rec':'');
+  if(!CURRENT&&SESSIONS.length) return openSession(SESSIONS[0].id);
+  if(CURRENT) await loadSession(CURRENT);
 }
-async function openSession(id){
-  CURRENT=id; await loadSession(id); await loadLogs(id);
-  SESSIONS.forEach(s=>{});
-  document.querySelectorAll('.sess').forEach(el=>el.classList.toggle('active', el.textContent.includes(id)));
-  load();
-}
+async function openSession(id){CURRENT=id;await renderSessions();await loadSession(id);await loadLogs(id);}
 async function loadSession(id){
-  const d = await (await fetch('/api/session/'+id)).json();
-  CLIPS = d.clips; window.META = d.meta; window.SUM = d.summary;
-  const s = d.summary;
-  document.getElementById('stats').innerHTML = [
-    ['Clips', s.n],['Dauer', fmt(s.duration)+' s'],['WER', s.wer==null?'–':fmt(s.wer*100)+' %'],
-    ['perfekt', s.perfect],['leer', s.failed],['VSR-Rechenzeit', fmt(s.vsr_seconds)+' s'],
-  ].map(([k,v])=>`<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('');
+  const d=await(await fetch('/api/session/'+id)).json();CLIPS=d.clips;const s=d.summary;
+  document.getElementById('content').innerHTML=`
+    <div class="stats">${[['Clips',s.n],['Dauer',fmt(s.duration)+' s'],['WER',s.wer==null?'–':fmt(s.wer*100)+' %'],['perfekt',s.perfect],['leer',s.failed],['VSR-Zeit',fmt(s.vsr_seconds)+' s']]
+      .map(([k,v])=>`<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+    <div class="pipe" id="pipe"></div>
+    <div id="clips"></div>
+    <h3 style="font-size:13px;color:var(--muted)">Ereignis-Log</h3><div id="log"></div>`;
   renderClips();
 }
 function renderClips(){
-  const q = (document.getElementById('filter').value||'').toLowerCase();
-  const list = CLIPS.filter(c=>!q || JSON.stringify(c).toLowerCase().includes(q));
-  document.getElementById('clips').innerHTML = list.map(c=>`
-    <div class="clip">
-      <div>
-        ${c.preview?`<img src="/files/${c.preview}" style="width:100%;border-radius:6px;margin-bottom:8px">`:''}
-        ${c.video?`<video controls preload="none" src="/files/${c.video}"></video>`:''}
-        <div class="meta">${c.video||''}</div>
-      </div>
-      <div>
-        <div class="row">
-          <b>${c.utt_id}</b>
-          <span class="wer ${werClass(c.wer)}">WER ${c.wer==null?'–':fmt(c.wer*100,0)+' %'}</span>
-          <span class="badge">${fmt(c.duration)} s</span>
-          <span class="badge">${c.vsr_seconds!=null?fmt(c.vsr_seconds)+' s VSR':''}</span>
-          <span class="badge">${c.ref_source||''}</span>
-        </div>
-        <div class="txt"><b>REF</b>${c.ref||''}</div>
-        <div class="txt"><b>ASR</b>${c.asr||'<i style="color:#6c7086">leer</i>'}</div>
-        <div class="txt"><b>VSR</b>${c.hyp||'<i style="color:#6c7086">leer</i>'}</div>
-        <div class="meta">Start ${fmt(c.start,2)}s · Ende ${fmt(c.end,2)}s · Frames ${c.vsr_frames||'–'} · Subs ${c.subs??0} Ins ${c.ins??0} Del ${c.dels??0}</div>
-      </div>
-    </div>`).join('') || '<small>keine Clips</small>';
+  const list=CLIPS.filter(c=>!SEARCH||JSON.stringify(c).toLowerCase().includes(SEARCH));
+  document.getElementById('clips').innerHTML=list.map(c=>`
+    <div class="clip"><div>
+      ${c.preview?`<img src="/files/${c.preview}" onclick="this.nextElementSibling.style.display='block';this.style.display='none'">`:''}
+      ${c.video?`<video controls preload="none" src="/files/${c.video}" style="${c.preview?'display:none':''}"></video>`:''}
+      <div class="meta">${c.video||''}</div></div>
+      <div><div class="row"><b>${c.utt_id}</b>
+        <span class="wer ${werClass(c.wer)}">WER ${c.wer==null?'–':fmt(c.wer*100,0)+' %'}</span>
+        <span class="badge">${fmt(c.duration)} s</span><span class="badge">${c.vsr_seconds!=null?fmt(c.vsr_seconds)+' s VSR':''}</span>
+        <span class="badge">${c.ref_source||''}</span></div>
+        <div class="txt"><b>REF</b>${esc(c.ref)}</div>
+        <div class="txt"><b>ASR</b>${c.asr?esc(c.asr):'<i style="color:#7f849c">leer</i>'}</div>
+        <div class="txt"><b>VSR</b>${c.hyp?esc(c.hyp):'<i style="color:#7f849c">leer</i>'}</div>
+        <div class="meta">${fmt(c.start,2)}–${fmt(c.end,2)} s · Frames ${c.vsr_frames||'–'} · S ${c.subs??0} I ${c.ins??0} D ${c.dels??0}</div>
+      </div></div>`).join('')||'<small>keine Clips</small>';
 }
 async function loadLogs(id){
-  const ev = await (await fetch('/api/logs/'+id)).json();
-  const pipe = document.getElementById('pipe');
-  const last = [...ev].reverse().find(e=>e.event==='step'||e.event==='utterance'||e.event==='done');
-  const step = last? (last.step|| (last.event==='done'?'fertig':last.event)) : '';
-  pipe.innerHTML = ['clips','asr','mouth','vsr'].map(s=>`<div class="${s===step?'on':''}">${s}</div>`).join('');
-  document.getElementById('log').style.display = showLog?'block':'none';
-  document.getElementById('log').innerHTML = ev.slice().reverse().map(e=>{
-    const t = new Date(e.t*1000).toLocaleTimeString();
-    const rest = Object.entries(e).filter(([k])=>!['t','event'].includes(k)).map(([k,v])=>`${k}=${typeof v==='string'?v:JSON.stringify(v)}`).join(' ');
-    return `<div>${t} <b style="color:#89b4fa">${e.event}</b> ${rest}</div>`;
-  }).join('') || '<div style="color:#6c7086">noch keine Ereignisse</div>';
+  const ev=await(await fetch('/api/logs/'+id)).json();
+  const last=[...ev].reverse().find(e=>['step','utterance','done'].includes(e.event));
+  const step=last?(last.step||(last.event==='done'?'fertig':last.event)):'';
+  const pipe=document.getElementById('pipe');
+  if(pipe) pipe.innerHTML=['clips','asr','mouth','vsr'].map(s=>`<div class="${s===step?'on':''}">${s}</div>`).join('');
+  const log=document.getElementById('log');
+  if(log) log.innerHTML=ev.slice().reverse().map(e=>{
+    const t=new Date(e.t*1000).toLocaleTimeString();
+    const rest=Object.entries(e).filter(([k])=>!['t','event'].includes(k)).map(([k,v])=>`${k}=${typeof v==='string'?v:JSON.stringify(v)}`).join(' ');
+    return `<div>${t} <b style="color:#89b4fa">${e.event}</b> ${esc(rest)}</div>`;}).join('')||'<div style="color:#7f849c">keine Ereignisse</div>';
 }
-function toggleLog(){ showLog=!showLog; if(CURRENT) loadLogs(CURRENT); }
-async function loadCorpus(){
-  const d = await (await fetch('/api/corpus?limit=6')).json();
-  if(!d.total){ document.getElementById('corpus').innerHTML=''; return; }
-  const s = d.summary||{};
-  document.getElementById('corpus').innerHTML = `
-    <h3 style="font-size:13px;color:var(--muted)">Trainingskorpus (MultiVSR Deutsch)</h3>
-    <div class="stats">
-      <div class="stat"><b>${d.total}</b><span>clips gesamt</span></div>
-      <div class="stat"><b>${s.hours_ok?fmt(s.hours_ok,2):'–'}</b><span>stunden</span></div>
-      <div class="stat"><b>${s.clips_ok??'–'}</b><span>verarbeitet</span></div>
-    </div>
-    ${d.items.map(c=>`<div class="clip" style="grid-template-columns:200px 1fr">
-      <video controls preload="none" src="/files/${c.video}"></video>
-      <div><div class="row"><b>${c.clip}</b><span class="badge">${(c.frames/25).toFixed(1)} s</span><span class="badge">${c.tokens} Tokens</span></div>
-      <div class="txt">${c.text}</div></div></div>`).join('')}`;
+async function renderCorpus(){
+  const d=await(await fetch(`/api/corpus?limit=30&offset=${COFFSET}&q=${encodeURIComponent(SEARCH)}`)).json();
+  const s=d.summary||{};
+  document.getElementById('content').innerHTML=`
+   <div class="stats">
+     <div class="stat"><b>${d.total}</b><span>clips (gefiltert)</span></div>
+     <div class="stat"><b>${s.clips_ok??'–'}</b><span>verarbeitet</span></div>
+     <div class="stat"><b>${s.hours_ok?fmt(s.hours_ok,2):'–'}</b><span>stunden</span></div>
+   </div>
+   <div class="grid">${d.items.map(c=>`<div class="card">
+      ${c.video?`<video controls preload="metadata" src="/files/${c.video}#t=0.1"></video>`:''}
+      <div class="row"><b>${c.clip}</b></div>
+      <div class="txt" style="margin-top:4px">${esc(c.text)}</div>
+      <div class="meta">${fmt(c.frames/25)} s · ${c.tokens} Tokens</div></div>`).join('')}</div>
+   <div style="margin-top:14px;display:flex;gap:10px;align-items:center">
+     <button onclick="pageCorpus(-30)">◀ zurück</button>
+     <span class="meta">${d.offset+1}–${Math.min(d.offset+d.limit,d.total)} von ${d.total}</span>
+     <button onclick="pageCorpus(30)">weiter ▶</button>
+   </div>`;
 }
-load(); setInterval(()=>{ if(CURRENT) loadSession(CURRENT); }, 4000);
+function pageCorpus(delta){COFFSET=Math.max(0,COFFSET+delta);renderCorpus();}
+async function renderSources(){
+  const d=await(await fetch('/api/sources')).json();
+  const totalClips=d.reduce((a,b)=>a+b.clips,0);
+  document.getElementById('content').innerHTML=`
+   <div class="stats">
+     <div class="stat"><b>${d.length}</b><span>videos geladen</span></div>
+     <div class="stat"><b>${totalClips}</b><span>clips extrahiert</span></div>
+     <div class="stat"><b>${fmt(d.reduce((a,b)=>a+(b.duration||0),0),0)}</b><span>minuten material</span></div>
+   </div>
+   <div class="grid">${d.map(v=>`<div class="card">
+      <video controls preload="metadata" src="/files/${v.file}#t=1"></video>
+      <div class="row"><b>${v.video}</b></div>
+      <div class="meta">${v.duration==null?'?':fmt(v.duration)} min · ${v.size_mb} MB · ${v.clips} Clips</div>
+      <div class="meta"><a href="${v.youtube}" target="_blank">Quelle auf YouTube</a></div></div>`).join('')}</div>`;
+}
+async function renderCatalog(){
+  const d=await(await fetch('/api/catalog')).json();
+  document.getElementById('content').innerHTML=`
+   <div class="stats">
+     <div class="stat"><b>${d.total_clips}</b><span>deutsche clips</span></div>
+     <div class="stat"><b>${fmt(d.total_hours,0)}</b><span>stunden</span></div>
+     <div class="stat"><b>${d.total_videos}</b><span>videos im katalog</span></div>
+   </div>
+   <p class="meta">MultiVSR (Prajwal et al., ICASSP 2025) – verfügbar ist ${fmt(d.total_hours,0)} h deutsches Material; geladen sind die größten Videos.</p>
+   <table><tr><th>Video</th><th>Clips</th><th>Minuten</th><th>Quelle</th></tr>
+   ${d.top.map(v=>`<tr><td>${v.video}</td><td>${v.clips}</td><td>${fmt(v.minutes)}</td>
+     <td><a href="https://www.youtube.com/watch?v=${v.video}" target="_blank">YouTube</a></td></tr>`).join('')}
+   </table>`;
+}
+const hash=location.hash.replace('#','');
+if(['sessions','corpus','sources','catalog'].includes(hash)) setView(hash); else render();
+setInterval(()=>{if(VIEW==='sessions'&&CURRENT)loadSession(CURRENT);},4000);
 </script></body></html>
 """
 
