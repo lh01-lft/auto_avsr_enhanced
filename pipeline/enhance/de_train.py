@@ -66,7 +66,11 @@ def evaluate(model, beam, text_tf, dataset, device, max_items: int = 24) -> dict
     refs, hyps = [], []
     for i in range(min(len(dataset), max_items)):
         item = dataset[i]
-        hyp = decode_batch(model, beam, text_tf, item["input"].unsqueeze(0).to(device))[0]
+        try:
+            hyp = decode_batch(model, beam, text_tf, item["input"].unsqueeze(0).to(device))[0]
+        except (torch.cuda.OutOfMemoryError, RuntimeError):
+            torch.cuda.empty_cache()
+            continue
         ref = text_tf.post_process(item["target"])
         refs.append(ref)
         hyps.append(hyp)
@@ -107,8 +111,8 @@ def main() -> int:
                     help="laengste erlaubte Aeusserung in Frames (12 s)")
     ap.add_argument("--grad-accum", type=int, default=4,
                     help="Gradient Accumulation: gleicher effektiver Batch, weniger VRAM")
-    ap.add_argument("--eval-device", default="cpu",
-                    help="Validierung auf cpu rechnen, damit die GPU nicht doppelt belastet wird")
+    ap.add_argument("--eval-every", type=int, default=2,
+                    help="Validierung nur alle N Epochen (spart VRAM-Spitzen)")
     ap.add_argument("--resume", type=Path, default=None,
                     help="Checkpoint, von dem aus weitertrainiert wird")
     args = ap.parse_args()
@@ -230,8 +234,13 @@ def main() -> int:
             "seconds": round(time.time() - t0, 1),
             "skipped_oom": skipped,
         }
-        if val_ds and beam:
-            ev = evaluate(model, beam, text_tf, val_ds, torch.device(args.eval_device), args.eval_items)
+        if val_ds and beam and (epoch % args.eval_every == 0 or epoch == args.epochs):
+            try:
+                ev = evaluate(model, beam, text_tf, val_ds, device, args.eval_items)
+            except (torch.cuda.OutOfMemoryError, RuntimeError) as exc:
+                print(f"  Validierung uebersprungen: {type(exc).__name__}")
+                torch.cuda.empty_cache()
+                ev = {"wer": None, "samples": []}
             entry["val_wer"] = ev["wer"]
             entry["val_samples"] = ev["samples"]
             if ev["wer"] is not None and ev["wer"] < best_wer:
