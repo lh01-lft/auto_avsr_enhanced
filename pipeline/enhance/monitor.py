@@ -263,15 +263,18 @@ def api_remote() -> Response:
     if cached and now - cached[0] < 2.5:
         return jsonify(json.loads(cached[1]))
 
+    # Jede Marke beginnt mit einem Zeilenumbruch: Dateien ohne abschliessendes
+    # Newline (z. B. history.json) wuerden die Marke sonst an die letzte Zeile
+    # kleben und der Abschnitt waere unlesbar.
     cmd = (
-        'echo "---GPU"; nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total,'
+        "printf '\\n---GPU\\n'; nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total,"
         'temperature.gpu,power.draw,clocks.sm --format=csv,noheader,nounits; '
-        'echo "---RUN"; pgrep -f enhance.de_train >/dev/null && echo 1 || echo 0; '
-        f'echo "---HIST"; cat {REMOTE_REPO}/{REMOTE_EXP}/history.json 2>/dev/null || echo "[]"; '
-        f'echo "---LOG"; tail -n 25 {REMOTE_LOG} 2>/dev/null; '
-        f'echo "---CKPT"; ls -1 {REMOTE_REPO}/{REMOTE_EXP}/*.pth 2>/dev/null; '
-        'echo "---LOAD"; cat /proc/loadavg; free -m | awk "/^Mem:/{print $3, $2}"; '
-        'echo "---UPTIME"; uptime -p'
+        "printf '\\n---RUN\\n'; pgrep -f enhance.de_train >/dev/null && echo 1 || echo 0; "
+        f"printf '\\n---HIST\\n'; cat {REMOTE_REPO}/{REMOTE_EXP}/history.json 2>/dev/null || echo '[]'; "
+        f"printf '\\n---LOG\\n'; tail -n 25 {REMOTE_LOG} 2>/dev/null; "
+        f"printf '\\n---CKPT\\n'; ls -1 {REMOTE_REPO}/{REMOTE_EXP}/*.pth 2>/dev/null; "
+        "printf '\\n---LOAD\\n'; cat /proc/loadavg; free -m | awk '/^Mem:/{print $3, $2}'; "
+        "printf '\\n---UPTIME\\n'; uptime -p"
     )
     raw = _ssh(cmd)
     if raw.startswith("__FEHLER__"):
