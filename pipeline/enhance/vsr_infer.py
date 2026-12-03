@@ -22,7 +22,16 @@ import torch  # noqa: E402
 from datamodule.transforms import TextTransform, VideoTransform  # noqa: E402
 from espnet.nets.pytorch_backend.e2e_asr_conformer import E2E  # noqa: E402
 from lightning import get_beam_search_decoder  # noqa: E402
-from preparation.data.data_module import AVSRDataLoader  # noqa: E402
+from preparation.data.data_module import AVSRDataLoader
+
+from .video import read_video_rgb
+
+
+class _FFmpegVideoLoader(AVSRDataLoader):
+    """AVSRDataLoader mit ffmpeg-Frameloader statt torchvision/PyAV."""
+
+    def load_video(self, data_filename):  # noqa: D102 - Signatur des Repos
+        return read_video_rgb(data_filename)  # noqa: E402
 
 
 @dataclass
@@ -41,9 +50,11 @@ class VSRInfer:
         device: str | None = None,
         convert_gray: bool = False,
     ) -> None:
-        self.device = torch.device(
-            device or ("cuda" if torch.cuda.is_available() else "cpu")
-        )
+        # "auto" heisst: GPU wenn vorhanden, sonst CPU
+        wanted = device or "auto"
+        if wanted == "auto":
+            wanted = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = torch.device(wanted)
         self.text_transform = TextTransform()
         self.token_list = self.text_transform.token_list
 
@@ -59,7 +70,7 @@ class VSRInfer:
 
         self.beam_search = get_beam_search_decoder(self.model, self.token_list)
         self.video_transform = VideoTransform("test")
-        self.loader = AVSRDataLoader(
+        self.loader = _FFmpegVideoLoader(
             modality="video",
             detector=detector,
             convert_gray=convert_gray,
@@ -71,6 +82,9 @@ class VSRInfer:
     def decode(self, video_path: str | Path) -> VSRResult:
         t0 = time.time()
         frames = self.loader.load_data(str(video_path))
+        # Repo-Layout: (T, H, W, C) -> (T, C, H, W), wie in datamodule/av_dataset.py
+        if frames.dim() == 4:
+            frames = frames.permute(0, 3, 1, 2)
         x = self.video_transform(frames)
         with torch.inference_mode():
             x = x.to(self.device)

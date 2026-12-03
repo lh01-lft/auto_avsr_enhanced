@@ -13,6 +13,23 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 
+def _load_audio_16k(path: str):
+    """WAV als mono float32-Array bei 16 kHz laden (Umweg um PyAV)."""
+    import numpy as np
+    import soundfile as sf
+
+    data, sr = sf.read(str(path), dtype="float32", always_2d=True)
+    mono = data.mean(axis=1)
+    if sr != 16000:
+        n = int(round(len(mono) * 16000 / sr))
+        mono = np.interp(
+            np.linspace(0, len(mono) - 1, n, dtype=np.float64),
+            np.arange(len(mono), dtype=np.float64),
+            mono,
+        ).astype(np.float32)
+    return np.ascontiguousarray(mono)
+
+
 @dataclass
 class Word:
     text: str
@@ -64,8 +81,12 @@ class Transcriber:
         vad_min_silence_ms: int = 300,
         condition_on_previous_text: bool = False,
     ) -> tuple[list[Segment], dict]:
+        # Audio selbst einlesen und als Array uebergeben: faster-whisper nutzt
+        # fuer Dateipfade PyAV, und dessen API hat sich zwischen den Versionen
+        # geaendert (metadata_errors). Unser WAV ist immer 16 kHz mono.
+        audio = _load_audio_16k(audio_path)
         segments, info = self.model.transcribe(
-            audio_path,
+            audio,
             language=language,
             beam_size=beam_size,
             vad_filter=vad_filter,

@@ -7,10 +7,12 @@ pytorch-lightning>=2.4,<2.6
 sentencepiece>=0.2.0
 av>=13.0.0
 opencv-python-headless>=4.10
-mediapipe>=0.10.14
+mediapipe==0.10.14  # 0.10.15+ entfernt die solutions-API, die der Repo-Detektor braucht
 faster-whisper>=1.1.0
 jiwer>=3.0.4
 pandas>=2.2
 tqdm>=4.66
 soundfile>=0.12
 numpy<2.2
+scikit-image>=0.24
+editdistance>=0.8

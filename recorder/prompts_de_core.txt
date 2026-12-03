@@ -1,0 +1,38 @@
+# Kern-Prompts De (Runde 2)
+# Ausgerichtet auf: die haeufigsten deutschen Woerter (Top 100 = ~53 % aller
+# Tokens, Top 300 = ~68 %), Zahlen/Zeiten und visemisch schwierige Paare
+# (p/b/m, f/w, s/sch, t/d, k/g, n/l, ue/oe).
+# Jeder Satz ist so gebaut, dass er im Alltag vorkommen koennte.
+
+Ich weiß nicht, ob das wirklich so ist.
+Du hast mir nicht gesagt, dass du kommst.
+Wir können das jetzt machen, wenn du willst.
+Das war schon gestern nicht gut.
+Ich habe keine Zeit, aber ich kann später kommen.
+Was ist hier eigentlich los?
+Er hat mir nichts davon erzählt.
+Sie sind noch nicht da, oder?
+Kannst du mir bitte kurz helfen?
+Ich muss jetzt gehen, sonst wird es zu spät.
+Das ist nicht so einfach, wie du denkst.
+Wenn ich das gewusst hätte, wäre ich früher gekommen.
+Es gibt noch einen anderen Weg.
+Ich will nur wissen, was passiert ist.
+Wir haben noch zehn Minuten, dann fängt es an.
+Sie hat drei Kinder und arbeitet auch noch.
+Nimm bitte die zweite Tür links.
+Am Montag um halb neun ist der Termin.
+Das kostet neunzehn Euro fünfzig.
+Zwei, vier, sechs, acht, und dann noch einmal.
+Paul, Peter und Papa bringen Brötchen mit.
+Mama mag morgens Müsli mit Milch.
+Fritz fährt fünf Freunde zum Bahnhof.
+Susi sieht sieben Schafe im Schatten.
+Tom und Dora trinken Tee mit Tonic.
+Karl und Greta kaufen keine Kirschen.
+Lena liest leise lustige Listen.
+Nina nimmt neun neue Nelken.
+Über der Brücke üben zwölf Zwerge.
+Öl und Öfen gehören in den Keller.
+Ich hätte gern einen Kaffee, aber ohne Zucker.
+Rund um den Turm rennen die Kinder.

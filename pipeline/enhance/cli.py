@@ -29,50 +29,130 @@ def _save_manifest(session: Session, rows: list[dict]) -> None:
     corpus.write_jsonl(session.manifest, rows)
 
 
+def _segments_from_markers(session: Session, markers: list[dict]) -> list[dict]:
+    """Satzgrenzen aus den N-Markern der Aufnahme-App.
+
+    Die App schreibt beim Druck auf N eine Marke mit der Zeitmarke und dem
+    gerade gesprochenen Prompt-Text. Damit ist der Referenztext exakt bekannt
+    -- besser als jede ASR-Schaetzung.
+    """
+    segs: list[dict] = []
+    prev = 0.0
+    for m in markers:
+        t = float(m.get("t", 0.0))
+        if t - prev < 0.2:  # Doppeldruck ignorieren
+            prev = max(prev, t)
+            continue
+        segs.append(
+            {
+                "start": prev,
+                "end": t,
+                "text": str(m.get("prompt_text", "")).strip(),
+                "prompt_index": m.get("prompt_index"),
+            }
+        )
+        prev = t
+    return segs
+
+
 def cmd_ingest(args: argparse.Namespace) -> int:
     session = Session(args.session).ensure_dirs()
     if not session.raw.exists():
-        print(f"FEHLER: {session.raw} fehlt (erst capture.sh laufen lassen)", file=sys.stderr)
+        print(f"FEHLER: {session.raw} fehlt (erst capture.sh oder liprec laufen lassen)", file=sys.stderr)
         return 2
 
     print(f"[1/3] Audio extrahieren -> {session.wav.name}")
     corpus.extract_audio16k(session.raw, session.wav)
 
-    print(f"[2/3] Transkribieren (Whisper {args.model}, {args.lang}) ...")
     from .asr import Transcriber, split_segments
 
     transcriber = Transcriber(model_size=args.model, device=args.device, compute_type=args.compute_type)
-    segments, info = transcriber.transcribe(session.wav, language=args.lang)
-    segments = split_segments(segments, max_duration=args.max_utt, min_duration=args.min_utt)
-    print(f"      {len(segments)} Utterances, Spracherkennung: {info['language']} ({info['language_probability']:.2f})")
 
-    print("[3/3] Clips schneiden ...")
+    markers_file = session.root / "markers.jsonl"
+    markers = corpus.read_jsonl(markers_file)
     rows: list[dict] = []
-    for idx, seg in enumerate(segments, start=1):
-        vid = session.utt_video(idx)
-        wav = session.utt_audio(idx)
-        corpus.cut_clip(session.raw, seg.start, seg.end, vid, wav, fps=args.fps)
-        rows.append(
-            {
-                "utt_id": f"{session.session_id}_{idx:04d}",
-                "session": session.session_id,
-                "idx": idx,
-                "start": round(seg.start, 3),
-                "end": round(seg.end, 3),
-                "duration": round(seg.duration, 3),
-                "lang": args.lang,
-                "ref": seg.text,
-                "asr_avg_logprob": round(seg.avg_logprob, 4),
-                "asr_no_speech": round(seg.no_speech_prob, 4),
-                "n_words": len(seg.text.split()),
-                "video": str(vid.relative_to(corpus.REPO_ROOT)),
-                "audio": str(wav.relative_to(corpus.REPO_ROOT)),
-                "split": args.split,
-            }
-        )
+
+    if markers:
+        # Weg A: mitgeschnittene Satzmarker -> Prompt ist die Referenz
+        segs = _segments_from_markers(session, markers)
+        print(f"[2/3] {len(segs)} Satzmarker gefunden – ASR laeuft pro Clip zur Kontrolle ...")
+        print("[3/3] Clips schneiden ...")
+        for idx, seg in enumerate(segs, start=1):
+            vid = session.utt_video(idx)
+            wav = session.utt_audio(idx)
+            dur = max(0.04, seg["end"] - seg["start"])
+            if dur < args.min_utt:
+                continue
+            corpus.cut_clip(session.raw, seg["start"], seg["end"], vid, wav, fps=args.fps)
+            asr_text, asr_conf = "", 0.0
+            try:
+                asr_segs, _info = transcriber.transcribe(str(wav), language=args.lang)
+                asr_text = " ".join(s.text for s in asr_segs).strip()
+                asr_conf = min((s.avg_logprob for s in asr_segs), default=0.0)
+            except Exception as exc:  # noqa: BLE001
+                print(f"      ASR-Warnung fuer {vid.name}: {exc}")
+            rows.append(
+                {
+                    "utt_id": f"{session.session_id}_{idx:04d}",
+                    "session": session.session_id,
+                    "idx": idx,
+                    "start": round(seg["start"], 3),
+                    "end": round(seg["end"], 3),
+                    "duration": round(dur, 3),
+                    "lang": args.lang,
+                    "ref": seg["text"],
+                    "ref_source": "prompt",
+                    "prompt_index": seg.get("prompt_index"),
+                    "asr": asr_text,
+                    "asr_avg_logprob": round(asr_conf, 4),
+                    "n_words": len(seg["text"].split()),
+                    "video": str(vid.relative_to(corpus.REPO_ROOT)),
+                    "audio": str(wav.relative_to(corpus.REPO_ROOT)),
+                    "split": args.split,
+                }
+            )
+    else:
+        # Weg B: keine Marker -> ASR-Segmente sind die Grenzen (Frei-Sprechen)
+        print(f"[2/3] Transkribieren (Whisper {args.model}, {args.lang}) ...")
+        segments, info = transcriber.transcribe(session.wav, language=args.lang)
+        segments = split_segments(segments, max_duration=args.max_utt, min_duration=args.min_utt)
+        print(f"      {len(segments)} Utterances, Spracherkennung: {info['language']} ({info['language_probability']:.2f})")
+        print("[3/3] Clips schneiden ...")
+        for idx, seg in enumerate(segments, start=1):
+            vid = session.utt_video(idx)
+            wav = session.utt_audio(idx)
+            corpus.cut_clip(session.raw, seg.start, seg.end, vid, wav, fps=args.fps)
+            rows.append(
+                {
+                    "utt_id": f"{session.session_id}_{idx:04d}",
+                    "session": session.session_id,
+                    "idx": idx,
+                    "start": round(seg.start, 3),
+                    "end": round(seg.end, 3),
+                    "duration": round(seg.duration, 3),
+                    "lang": args.lang,
+                    "ref": seg.text,
+                    "ref_source": "asr",
+                    "asr": seg.text,
+                    "asr_avg_logprob": round(seg.avg_logprob, 4),
+                    "asr_no_speech": round(seg.no_speech_prob, 4),
+                    "n_words": len(seg.text.split()),
+                    "video": str(vid.relative_to(corpus.REPO_ROOT)),
+                    "audio": str(wav.relative_to(corpus.REPO_ROOT)),
+                    "split": args.split,
+                }
+            )
 
     meta = corpus.read_meta(session)
-    meta.update({"asr_model": args.model, "lang": args.lang, "n_utts": len(rows), "ingested_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
+    meta.update(
+        {
+            "asr_model": args.model,
+            "lang": args.lang,
+            "n_utts": len(rows),
+            "ref_source": "prompt" if markers else "asr",
+            "ingested_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        }
+    )
     corpus.write_meta(session, meta)
     _save_manifest(session, rows)
     corpus.append_jsonl(corpus.DATA_ROOT / "corpus.jsonl", rows)
