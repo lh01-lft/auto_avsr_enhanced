@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>liprec · Trainingsübersicht</title>
+<style>
+:root{--bg:#1e1e2e;--surface:#313244;--fg:#cdd6f4;--muted:#7f849c;--accent:#89b4fa;--ok:#a6e3a1;--warn:#f9e2af;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;padding:0 0 60px}
+header{padding:28px 32px 18px;border-bottom:1px solid var(--surface);display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+h1{font-size:20px;margin:0;letter-spacing:.06em;text-transform:uppercase}
+.tag{font-size:12px;color:var(--muted)}
+main{max-width:1500px;margin:0 auto;padding:0 32px}
+section{margin-top:38px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);border-bottom:1px solid var(--surface);padding-bottom:8px;margin:0 0 18px}
+.diagram{background:#181825;border:1px solid var(--surface);border-radius:12px;padding:18px;overflow-x:auto;text-align:center}
+.diagram svg{max-width:100%;height:auto}
+.diagram.tall svg{max-height:1050px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:var(--surface);border-radius:12px;padding:18px 20px}
+.card h3{margin:0 0 8px;font-size:15px;color:var(--accent)}
+.card p{margin:0;font-size:14px;color:#bac2de}
+.card .small{display:block;margin-top:10px;font-size:12.5px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #45475a}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+tr.done td{color:var(--ok)}
+tr.now td{color:var(--accent)}
+.w{font-family:ui-monospace,monospace}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600}
+.pill.ok{background:var(--ok);color:#1e1e2e}
+.pill.run{background:var(--accent);color:#1e1e2e}
+.pill.wait{background:#45475a;color:#cdd6f4}
+.note{background:#11111b;border-left:3px solid var(--accent);border-radius:8px;padding:14px 18px;font-size:13.5px;color:#bac2de;margin-top:16px}
+footer{max-width:1500px;margin:48px auto 0;padding:0 32px;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>liprec · Trainingsübersicht</h1>
+  <span class="tag">Deutsch + Englisch · VSR aus Lippenbewegungen</span>
+</header>
+<main>
+
+<section>
+  <h2>Wie trainiert wird</h2>
+  <div class="diagram tall"><svg width="690pt" height="1036pt"
+ viewBox="0.00 0.00 690.00 1036.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(25.2 1010.85)">
+<title>pipeline</title>
+<polygon fill="#1e1e2e" stroke="none" points="-25.2,25.2 -25.2,-1010.85 664.74,-1010.85 664.74,25.2 -25.2,25.2"/>
+<g id="clust1" class="cluster">
+<title>cluster_modell</title>
+<path fill="#1e1e2e" stroke="#89b4fa" stroke-dasharray="5,2" d="M102.45,-486.25C102.45,-486.25 276.45,-486.25 276.45,-486.25 282.45,-486.25 288.45,-492.25 288.45,-498.25 288.45,-498.25 288.45,-660.8 288.45,-660.8 288.45,-666.8 282.45,-672.8 276.45,-672.8 276.45,-672.8 102.45,-672.8 102.45,-672.8 96.45,-672.8 90.45,-666.8 90.45,-660.8 90.45,-660.8 90.45,-498.25 90.45,-498.25 90.45,-492.25 96.45,-486.25 102.45,-486.25"/>
+<text xml:space="preserve" text-anchor="start" x="149.7" y="-659.35" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#89b4fa">DAS MODELL</text>
+</g>
+<!-- cam -->
+<g id="node1" class="node">
+<title>cam</title>
+<path fill="#313244" stroke="#45475a" d="M133.78,-985.65C133.78,-985.65 13.12,-985.65 13.12,-985.65 7.12,-985.65 1.12,-979.65 1.12,-973.65 1.12,-973.65 1.12,-950.25 1.12,-950.25 1.12,-944.25 7.12,-938.25 13.12,-938.25 13.12,-938.25 133.78,-938.25 133.78,-938.25 139.78,-938.25 145.78,-944.25 145.78,-950.25 145.78,-950.25 145.78,-973.65 145.78,-973.65 145.78,-979.65 139.78,-985.65 133.78,-985.65"/>
+<text xml:space="preserve" text-anchor="start" x="42.7" y="-969" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#cdd6f4">Aufnahme</text>
+<text xml:space="preserve" text-anchor="start" x="11.2" y="-958" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">Kamera 1080p · 30 fps</text>
+<text xml:space="preserve" text-anchor="start" x="22.83" y="-947" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">Mikrofon synchron</text>
+</g>
+<!-- raw -->
+<g id="node2" class="node">
+<title>raw</title>
+<path fill="#313244" stroke="#45475a" d="M134.91,-905.25C134.91,-905.25 12,-905.25 12,-905.25 6,-905.25 0,-899.25 0,-893.25 0,-893.25 0,-880.85 0,-880.85 0,-874.85 6,-868.85 12,-868.85 12,-868.85 134.91,-868.85 134.91,-868.85 140.91,-868.85 146.91,-874.85 146.91,-880.85 146.91,-880.85 146.91,-893.25 146.91,-893.25 146.91,-899.25 140.91,-905.25 134.91,-905.25"/>
+<text xml:space="preserve" text-anchor="start" x="31.45" y="-888.6" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#cdd6f4">Rohaufnahme</text>
+<text xml:space="preserve" text-anchor="start" x="10.08" y="-877.6" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">raw.mkv (unverändert)</text>
+</g>
+<!-- cam&#45;&gt;raw -->
+<g id="edge2" class="edge">
+<title>cam&#45;&gt;raw</title>
+<path fill="none" stroke="#89b4fa" stroke-width="1.4" d="M73.45,-937.88C73.45,-930.41 73.45,-922.07 73.45,-914.37"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="1.4" points="75.91,-914.54 73.46,-907.54 71.01,-914.54 75.91,-914.54"/>
+</g>
+<!-- cut -->
+<g id="node3" class="node">
+<title>cut</title>
+<path fill="#313244" stroke="#45475a" d="M134.16,-835.85C134.16,-835.85 12.75,-835.85 12.75,-835.85 6.75,-835.85 0.75,-829.85 0.75,-823.85 0.75,-823.85 0.75,-800.45 0.75,-800.45 0.75,-794.45 6.75,-788.45 12.75,-788.45 12.75,-788.45 134.16,-788.45 134.16,-788.45 140.16,-788.45 146.16,-794.45 146.16,-800.45 146.16,-800.45 146.16,-823.85 146.16,-823.85 146.16,-829.85 140.16,-835.85 134.16,-835.85"/>
+<text xml:space="preserve" text-anchor="start" x="25.45" y="-819.2" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#cdd6f4">Clips schneiden</text>
+<text xml:space="preserve" text-anchor="start" x="31.83" y="-808.2" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">ffmpeg · 25 fps</text>
+<text xml:space="preserve" text-anchor="start" x="10.83" y="-797.2" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">eine Äußerung pro Clip</text>
+</g>
+<!-- raw&#45;&gt;cut -->
+<g id="edge3" class="edge">
+<title>raw&#45;&gt;cut</title>
+<path fill="none" stroke="#89b4fa" stroke-width="1.4" d="M73.45,-868.4C73.45,-861.44 73.45,-853.21 73.45,-845.26"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="1.4" points="75.91,-845.27 73.46,-838.27 71.01,-845.27 75.91,-845.27"/>
+</g>
+<!-- mouth -->
+<g id="node4" class="node">
+<title>mouth</title>
+<path fill="#313244" stroke="#45475a" d="M128.16,-755.45C128.16,-755.45 18.75,-755.45 18.75,-755.45 12.75,-755.45 6.75,-749.45 6.75,-743.45 6.75,-743.45 6.75,-720.05 6.75,-720.05 6.75,-714.05 12.75,-708.05 18.75,-708.05 18.75,-708.05 128.16,-708.05 128.16,-708.05 134.16,-708.05 140.16,-714.05 140.16,-720.05 140.16,-720.05 140.16,-743.45 140.16,-743.45 140.16,-749.45 134.16,-755.45 128.16,-755.45"/>
+<text xml:space="preserve" text-anchor="start" x="26.2" y="-738.8" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#cdd6f4">Mund erkennen</text>
+<text xml:space="preserve" text-anchor="start" x="21.7" y="-727.8" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">MediaPipe · 96×96</text>
+<text xml:space="preserve" text-anchor="start" x="16.83" y="-716.8" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">das sieht das Modell</text>
+</g>
+<!-- cut&#45;&gt;mouth -->
+<g id="edge4" class="edge">
+<title>cut&#45;&gt;mouth</title>
+<path fill="none" stroke="#89b4fa" stroke-width="1.4" d="M73.45,-788.05C73.45,-780.71 73.45,-772.47 73.45,-764.62"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="1.4" points="75.91,-764.8 73.46,-757.8 71.01,-764.8 75.91,-764.8"/>
+</g>
+<!-- enc -->
+<g id="node7" class="node">
+<title>enc</title>
+<path fill="#313244" stroke="#45475a" d="M268.16,-643.3C268.16,-643.3 110.75,-643.3 110.75,-643.3 104.75,-643.3 98.75,-637.3 98.75,-631.3 98.75,-631.3 98.75,-596.9 98.75,-596.9 98.75,-590.9 104.75,-584.9 110.75,-584.9 110.75,-584.9 268.16,-584.9 268.16,-584.9 274.16,-584.9 280.16,-590.9 280.16,-596.9 280.16,-596.9 280.16,-631.3 280.16,-631.3 280.16,-637.3 274.16,-643.3 268.16,-643.3"/>
+<text xml:space="preserve" text-anchor="start" x="164.7" y="-626.65" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#cdd6f4">Encoder</text>
+<text xml:space="preserve" text-anchor="start" x="114.08" y="-615.65" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">visuell, 250 Mio. Parameter</text>
+<text xml:space="preserve" text-anchor="start" x="108.83" y="-604.65" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">englisch vortrainiert (1759 h)</text>
+<text xml:space="preserve" text-anchor="start" x="136.2" y="-593.65" font-family="DejaVu Sans" font-size="11.00" fill="#f9e2af">bei uns eingefroren</text>
+</g>
+<!-- mouth&#45;&gt;enc -->
+<g id="edge5" class="edge">
+<title>mouth&#45;&gt;enc</title>
+<path fill="none" stroke="#89b4fa" stroke-width="1.4" d="M96.65,-707.62C113.28,-691.04 135.98,-668.42 154.76,-649.69"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="1.4" points="156.23,-651.68 159.46,-645 152.77,-648.21 156.23,-651.68"/>
+<text xml:space="preserve" text-anchor="middle" x="133.82" y="-683.5" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">Bilder</text>
+</g>
+<!-- lab_p -->
+<g id="node5" class="node">
+<title>lab_p</title>
+<path fill="#313244" stroke="#45475a" d="M453.16,-637.8C453.16,-637.8 313.75,-637.8 313.75,-637.8 307.75,-637.8 301.75,-631.8 301.75,-625.8 301.75,-625.8 301.75,-602.4 301.75,-602.4 301.75,-596.4 307.75,-590.4 313.75,-590.4 313.75,-590.4 453.16,-590.4 453.16,-590.4 459.16,-590.4 465.16,-596.4 465.16,-602.4 465.16,-602.4 465.16,-625.8 465.16,-625.8 465.16,-631.8 459.16,-637.8 453.16,-637.8"/>
+<text xml:space="preserve" text-anchor="start" x="340.33" y="-621.15" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#cdd6f4">Label: Prompt</text>
+<text xml:space="preserve" text-anchor="start" x="311.83" y="-610.15" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">exakt, was du lesen sollst</text>
+<text xml:space="preserve" text-anchor="start" x="358.7" y="-599.15" font-family="DejaVu Sans" font-size="11.00" fill="#a6e3a1">fehlerfrei</text>
+</g>
+<!-- dec -->
+<g id="node8" class="node">
+<title>dec</title>
+<path fill="#313244" stroke="#45475a" d="M268.03,-541.65C268.03,-541.65 142.88,-541.65 142.88,-541.65 136.88,-541.65 130.88,-535.65 130.88,-529.65 130.88,-529.65 130.88,-506.25 130.88,-506.25 130.88,-500.25 136.88,-494.25 142.88,-494.25 142.88,-494.25 268.03,-494.25 268.03,-494.25 274.03,-494.25 280.03,-500.25 280.03,-506.25 280.03,-506.25 280.03,-529.65 280.03,-529.65 280.03,-535.65 274.03,-541.65 268.03,-541.65"/>
+<text xml:space="preserve" text-anchor="start" x="179.95" y="-525" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#cdd6f4">Decoder</text>
+<text xml:space="preserve" text-anchor="start" x="140.95" y="-514" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">deutsch, 4.002 Zeichen</text>
+<text xml:space="preserve" text-anchor="start" x="159.7" y="-503" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">von uns trainiert</text>
+</g>
+<!-- lab_p&#45;&gt;dec -->
+<g id="edge6" class="edge">
+<title>lab_p&#45;&gt;dec</title>
+<path fill="none" stroke="#89b4fa" stroke-width="1.4" stroke-dasharray="5,2" d="M339.91,-590.07C314.91,-576.85 283.38,-560.17 257.13,-546.28"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="1.4" points="258.37,-544.17 251.04,-543.06 256.08,-548.5 258.37,-544.17"/>
+<text xml:space="preserve" text-anchor="middle" x="308.79" y="-560.35" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">Text</text>
+</g>
+<!-- lab_a -->
+<g id="node6" class="node">
+<title>lab_a</title>
+<path fill="#313244" stroke="#45475a" d="M627.53,-637.8C627.53,-637.8 499.37,-637.8 499.37,-637.8 493.37,-637.8 487.37,-631.8 487.37,-625.8 487.37,-625.8 487.37,-602.4 487.37,-602.4 487.37,-596.4 493.37,-590.4 499.37,-590.4 499.37,-590.4 627.53,-590.4 627.53,-590.4 633.53,-590.4 639.53,-596.4 639.53,-602.4 639.53,-602.4 639.53,-625.8 639.53,-625.8 639.53,-631.8 633.53,-637.8 627.53,-637.8"/>
+<text xml:space="preserve" text-anchor="start" x="530.45" y="-621.15" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#cdd6f4">Label: ASR</text>
+<text xml:space="preserve" text-anchor="start" x="516.58" y="-610.15" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">Whisper large&#45;v3</text>
+<text xml:space="preserve" text-anchor="start" x="497.45" y="-599.15" font-family="DejaVu Sans" font-size="11.00" fill="#f9e2af">nur bei freiem Sprechen</text>
+</g>
+<!-- lab_a&#45;&gt;dec -->
+<g id="edge7" class="edge">
+<title>lab_a&#45;&gt;dec</title>
+<path fill="none" stroke="#89b4fa" stroke-width="1.4" stroke-dasharray="5,2" d="M493.79,-590.01C487.94,-588.23 482.11,-586.5 476.45,-584.9 414.12,-567.24 342.91,-550.02 289.14,-537.61"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="1.4" points="289.76,-535.24 282.39,-536.06 288.66,-540.02 289.76,-535.24"/>
+<text xml:space="preserve" text-anchor="middle" x="418.97" y="-560.35" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">Text</text>
+</g>
+<!-- enc&#45;&gt;dec -->
+<g id="edge1" class="edge">
+<title>enc&#45;&gt;dec</title>
+<path fill="none" stroke="#89b4fa" stroke-width="1.4" d="M194.3,-584.6C196.11,-573.94 198.18,-561.77 200.04,-550.83"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="1.4" points="202.43,-551.39 201.18,-544.08 197.6,-550.57 202.43,-551.39"/>
+<text xml:space="preserve" text-anchor="middle" x="220.16" y="-560.35" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">Merkmale</text>
+</g>
+<!-- loss -->
+<g id="node9" class="node">
+<title>loss</title>
+<path fill="#313244" stroke="#45475a" d="M256.78,-459.75C256.78,-459.75 154.12,-459.75 154.12,-459.75 148.12,-459.75 142.12,-453.75 142.12,-447.75 142.12,-447.75 142.12,-424.35 142.12,-424.35 142.12,-418.35 148.12,-412.35 154.12,-412.35 154.12,-412.35 256.78,-412.35 256.78,-412.35 262.78,-412.35 268.78,-418.35 268.78,-424.35 268.78,-424.35 268.78,-447.75 268.78,-447.75 268.78,-453.75 262.78,-459.75 256.78,-459.75"/>
+<text xml:space="preserve" text-anchor="start" x="191.58" y="-443.1" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#cdd6f4">Loss</text>
+<text xml:space="preserve" text-anchor="start" x="161.2" y="-432.1" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">CTC + Attention</text>
+<text xml:space="preserve" text-anchor="start" x="152.2" y="-421.1" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">Soll&#45;Ist&#45;Abweichung</text>
+</g>
+<!-- dec&#45;&gt;loss -->
+<g id="edge8" class="edge">
+<title>dec&#45;&gt;loss</title>
+<path fill="none" stroke="#89b4fa" stroke-width="1.4" d="M205.45,-493.84C205.45,-486.14 205.45,-477.41 205.45,-469.16"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="1.4" points="207.91,-469.23 205.46,-462.23 203.01,-469.23 207.91,-469.23"/>
+</g>
+<!-- ckpt -->
+<g id="node10" class="node">
+<title>ckpt</title>
+<path fill="#45475a" stroke="#89b4fa" d="M356.91,-356.35C356.91,-356.35 186,-356.35 186,-356.35 180,-356.35 174,-350.35 174,-344.35 174,-344.35 174,-309.95 174,-309.95 174,-303.95 180,-297.95 186,-297.95 186,-297.95 356.91,-297.95 356.91,-297.95 362.91,-297.95 368.91,-303.95 368.91,-309.95 368.91,-309.95 368.91,-344.35 368.91,-344.35 368.91,-350.35 362.91,-356.35 356.91,-356.35"/>
+<text xml:space="preserve" text-anchor="start" x="232.08" y="-339.7" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#cdd6f4">CHECKPOINT</text>
+<text xml:space="preserve" text-anchor="start" x="184.08" y="-328.7" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">alle Gewichte als Datei (~1 GB)</text>
+<text xml:space="preserve" text-anchor="start" x="221.95" y="-317.7" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">best.pth · last.pth</text>
+<text xml:space="preserve" text-anchor="start" x="194.2" y="-306.7" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">jederzeit ladbar, fortsetzbar</text>
+</g>
+<!-- loss&#45;&gt;ckpt -->
+<g id="edge9" class="edge">
+<title>loss&#45;&gt;ckpt</title>
+<path fill="none" stroke="#89b4fa" stroke-width="1.4" d="M219.78,-411.85C228.38,-397.92 239.5,-379.9 249.23,-364.15"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="1.4" points="251.17,-365.68 252.76,-358.43 247,-363.1 251.17,-365.68"/>
+<text xml:space="preserve" text-anchor="middle" x="270.91" y="-386.3" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">Gewichte</text>
+<text xml:space="preserve" text-anchor="middle" x="270.91" y="-375.05" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">aktualisieren</text>
+</g>
+<!-- eval -->
+<g id="node11" class="node">
+<title>eval</title>
+<path fill="#313244" stroke="#45475a" d="M336.66,-253.2C336.66,-253.2 206.25,-253.2 206.25,-253.2 200.25,-253.2 194.25,-247.2 194.25,-241.2 194.25,-241.2 194.25,-217.8 194.25,-217.8 194.25,-211.8 200.25,-205.8 206.25,-205.8 206.25,-205.8 336.66,-205.8 336.66,-205.8 342.66,-205.8 348.66,-211.8 348.66,-217.8 348.66,-217.8 348.66,-241.2 348.66,-241.2 348.66,-247.2 342.66,-253.2 336.66,-253.2"/>
+<text xml:space="preserve" text-anchor="start" x="247.45" y="-236.55" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#cdd6f4">Prüfung</text>
+<text xml:space="preserve" text-anchor="start" x="204.33" y="-225.55" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">WER auf </text>
+<text xml:space="preserve" text-anchor="start" x="254.58" y="-225.55" font-family="DejaVu Sans" font-style="italic" font-size="11.00" fill="#cdd6f4">fremdem</text>
+<text xml:space="preserve" text-anchor="start" x="304.08" y="-225.55" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4"> Video</text>
+<text xml:space="preserve" text-anchor="start" x="205.45" y="-214.55" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">das ist die ehrliche Zahl</text>
+</g>
+<!-- ckpt&#45;&gt;eval -->
+<g id="edge10" class="edge">
+<title>ckpt&#45;&gt;eval</title>
+<path fill="none" stroke="#89b4fa" stroke-width="1.4" d="M271.45,-297.45C271.45,-286.45 271.45,-273.82 271.45,-262.52"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="1.4" points="273.91,-262.53 271.46,-255.53 269.01,-262.53 273.91,-262.53"/>
+<text xml:space="preserve" text-anchor="middle" x="288.7" y="-273.4" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">messen</text>
+</g>
+<!-- eval&#45;&gt;loss -->
+<g id="edge11" class="edge">
+<title>eval&#45;&gt;loss</title>
+<path fill="none" stroke="#89b4fa" stroke-width="1.4" stroke-dasharray="5,2" d="M330.95,-253.58C349.91,-264.1 368.74,-278.62 379.45,-297.95 392.04,-320.65 392.98,-334.2 379.45,-356.35 373.26,-366.49 319.42,-389.96 273.24,-408.65"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="1.4" points="272.57,-406.28 266.99,-411.17 274.4,-410.83 272.57,-406.28"/>
+<text xml:space="preserve" text-anchor="middle" x="425.63" y="-324.22" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">nächste Epoche</text>
+</g>
+<!-- lora -->
+<g id="node12" class="node">
+<title>lora</title>
+<path fill="#45475a" stroke="#a6e3a1" d="M444.03,-149.8C444.03,-149.8 282.88,-149.8 282.88,-149.8 276.88,-149.8 270.88,-143.8 270.88,-137.8 270.88,-137.8 270.88,-103.4 270.88,-103.4 270.88,-97.4 276.88,-91.4 282.88,-91.4 282.88,-91.4 444.03,-91.4 444.03,-91.4 450.03,-91.4 456.03,-97.4 456.03,-103.4 456.03,-103.4 456.03,-137.8 456.03,-137.8 456.03,-143.8 450.03,-149.8 444.03,-149.8"/>
+<text xml:space="preserve" text-anchor="start" x="324.45" y="-133.15" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#cdd6f4">FINE&#45;TUNING</text>
+<text xml:space="preserve" text-anchor="start" x="280.95" y="-122.15" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">LoRA: nur 0,5 % der Gewichte</text>
+<text xml:space="preserve" text-anchor="start" x="301.58" y="-111.15" font-family="DejaVu Sans" font-size="11.00" fill="#cdd6f4">auf deinen Aufnahmen</text>
+<text xml:space="preserve" text-anchor="start" x="300.83" y="-100.15" font-family="DejaVu Sans" font-size="11.00" fill="#f9e2af">dein Akzent, dein Licht</text>
+</g>
+<!-- eval&#45;&gt;lora -->
+<g id="edge12" class="edge">
+<title>eval&#45;&gt;lora</title>
+<path fill="none" stroke="#a6e3a1" stroke-width="1.4" d="M291.42,-205.3C303.63,-191.12 319.48,-172.7 333.21,-156.75"/>
+<polygon fill="#a6e3a1" stroke="#a6e3a1" stroke-width="1.4" points="334.85,-158.59 337.56,-151.69 331.14,-155.39 334.85,-158.59"/>
+<text xml:space="preserve" text-anchor="middle" x="345.46" y="-179.75" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">erst wenn</text>
+<text xml:space="preserve" text-anchor="middle" x="345.46" y="-168.5" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">es passt</text>
+</g>
+<!-- goal -->
+<g id="node13" class="node">
+<title>goal</title>
+<path fill="#89b4fa" stroke="#45475a" d="M426.03,-58.4C426.03,-58.4 300.88,-58.4 300.88,-58.4 294.88,-58.4 288.88,-52.4 288.88,-46.4 288.88,-46.4 288.88,-12 288.88,-12 288.88,-6 294.88,0 300.88,0 300.88,0 426.03,0 426.03,0 432.03,0 438.03,-6 438.03,-12 438.03,-12 438.03,-46.4 438.03,-46.4 438.03,-52.4 432.03,-58.4 426.03,-58.4"/>
+<text xml:space="preserve" text-anchor="start" x="350.33" y="-41.75" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#1e1e2e">ZIEL</text>
+<text xml:space="preserve" text-anchor="start" x="311.7" y="-30.75" font-family="DejaVu Sans" font-size="11.00" fill="#1e1e2e">Transkription allein</text>
+<text xml:space="preserve" text-anchor="start" x="298.95" y="-19.75" font-family="DejaVu Sans" font-size="11.00" fill="#1e1e2e">aus Lippenbewegungen</text>
+<text xml:space="preserve" text-anchor="start" x="310.2" y="-8.75" font-family="DejaVu Sans" font-size="11.00" fill="#1e1e2e">Deutsch + Englisch</text>
+</g>
+<!-- lora&#45;&gt;goal -->
+<g id="edge13" class="edge">
+<title>lora&#45;&gt;goal</title>
+<path fill="none" stroke="#89b4fa" stroke-width="1.4" d="M363.45,-91.31C363.45,-83.81 363.45,-75.6 363.45,-67.69"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="1.4" points="365.91,-67.73 363.46,-60.73 361.01,-67.73 365.91,-67.73"/>
+</g>
+<!-- note_model -->
+<g id="node14" class="node">
+<title>note_model</title>
+<polygon fill="#11111b" stroke="#45475a" points="314.53,-752.45 162.38,-752.45 162.38,-711.05 320.53,-711.05 320.53,-746.45 314.53,-752.45"/>
+<polyline fill="none" stroke="#45475a" points="314.53,-752.45 314.53,-746.45"/>
+<polyline fill="none" stroke="#45475a" points="320.53,-746.45 314.53,-746.45"/>
+<text xml:space="preserve" text-anchor="start" x="172.45" y="-737.7" font-family="DejaVu Sans" font-weight="bold" font-size="9.00" fill="#7f849c">Modell</text>
+<text xml:space="preserve" text-anchor="start" x="206.2" y="-737.7" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c"> = Encoder + Decoder.</text>
+<text xml:space="preserve" text-anchor="start" x="185.95" y="-728.7" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">Der Encoder „sieht&quot;, der</text>
+<text xml:space="preserve" text-anchor="start" x="196.83" y="-719.7" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">Decoder „schreibt&quot;.</text>
+</g>
+<!-- note_model&#45;&gt;enc -->
+<!-- note_ft -->
+<g id="node15" class="node">
+<title>note_ft</title>
+<polygon fill="#11111b" stroke="#45475a" points="532.03,-254.7 370.88,-254.7 370.88,-204.3 538.03,-204.3 538.03,-248.7 532.03,-254.7"/>
+<polyline fill="none" stroke="#45475a" points="532.03,-254.7 532.03,-248.7"/>
+<polyline fill="none" stroke="#45475a" points="538.03,-248.7 532.03,-248.7"/>
+<text xml:space="preserve" text-anchor="start" x="380.95" y="-239.95" font-family="DejaVu Sans" font-weight="bold" font-size="9.00" fill="#7f849c">Fine&#45;Tuning</text>
+<text xml:space="preserve" text-anchor="start" x="440.2" y="-239.95" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c"> = weiterlernen mit</text>
+<text xml:space="preserve" text-anchor="start" x="391.08" y="-230.95" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">kleiner Lernrate. Wir ändern</text>
+<text xml:space="preserve" text-anchor="start" x="381.33" y="-221.95" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">nicht das Grundwissen, sondern</text>
+<text xml:space="preserve" text-anchor="start" x="405.33" y="-212.95" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">passen es an dich an.</text>
+</g>
+<!-- note_ft&#45;&gt;lora -->
+<!-- note_ck -->
+<g id="node16" class="node">
+<title>note_ck</title>
+<polygon fill="#11111b" stroke="#45475a" points="438.28,-461.25 290.62,-461.25 290.62,-410.85 444.28,-410.85 444.28,-455.25 438.28,-461.25"/>
+<polyline fill="none" stroke="#45475a" points="438.28,-461.25 438.28,-455.25"/>
+<polyline fill="none" stroke="#45475a" points="444.28,-455.25 438.28,-455.25"/>
+<text xml:space="preserve" text-anchor="start" x="300.7" y="-446.5" font-family="DejaVu Sans" font-weight="bold" font-size="9.00" fill="#7f849c">Checkpoint</text>
+<text xml:space="preserve" text-anchor="start" x="358.45" y="-446.5" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c"> = ein Stand des</text>
+<text xml:space="preserve" text-anchor="start" x="304.83" y="-437.5" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">Modells. Wie ein Spielstand:</text>
+<text xml:space="preserve" text-anchor="start" x="319.45" y="-428.5" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">Laden, weiterspielen,</text>
+<text xml:space="preserve" text-anchor="start" x="339.7" y="-419.5" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">vergleichen.</text>
+</g>
+<!-- note_ck&#45;&gt;ckpt -->
+</g>
+</svg>
+</div>
+</section>
+
+<section>
+  <h2>Die drei Begriffe</h2>
+  <div class="cards">
+    <div class="card">
+      <h3>Das Modell</h3>
+      <p><b>Encoder</b> sieht das Bild (250 Mio. Parameter, englisch auf 1759&nbsp;h vortrainiert,
+         bei uns eingefroren) und reicht Merkmale an den <b>Decoder</b> weiter, der deutschen Text
+         schreibt (4.002 Zeichen, von uns trainiert).</p>
+      <span class="small">Der Encoder „sieht“, der Decoder „schreibt“.</span>
+    </div>
+    <div class="card">
+      <h3>Der Checkpoint</h3>
+      <p>Ein <b>Spielstand</b> des Modells: alle Gewichte als ~1&nbsp;GB große Datei
+         (<span class="w">best.pth</span> = bester Messwert, <span class="w">last.pth</span> = letzte Epoche).</p>
+      <span class="small">Jederzeit ladbar, fortsetzbar, vergleichbar – nichts geht verloren.</span>
+    </div>
+    <div class="card">
+      <h3>Fine-Tuning</h3>
+      <p><b>Weiterlernen mit kleiner Lernrate.</b> Das Grundwissen bleibt, wir passen es an deine
+         Stimme, dein Licht und deine Kamera an – mit <b>LoRA</b> ändern wir nur ~0,5&nbsp;% der Gewichte.</p>
+      <span class="small">Das ist der Schritt, der „funktioniert allgemein“ zu „funktioniert bei dir“ macht.</span>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Wann mit guten Ergebnissen zu rechnen ist</h2>
+  <div class="diagram"><svg width="1281pt" height="193pt"
+ viewBox="0.00 0.00 1281.00 193.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(25.2 167.98)">
+<title>roadmap</title>
+<polygon fill="#1e1e2e" stroke="none" points="-25.2,25.2 -25.2,-167.98 1255.69,-167.98 1255.69,25.2 -25.2,25.2"/>
+<!-- p0 -->
+<g id="node1" class="node">
+<title>p0</title>
+<path fill="#313244" stroke="#a6e3a1" d="M201.54,-62.28C201.54,-62.28 84.75,-62.28 84.75,-62.28 78.75,-62.28 72.75,-56.28 72.75,-50.28 72.75,-50.28 72.75,-17 72.75,-17 72.75,-11 78.75,-5 84.75,-5 84.75,-5 201.54,-5 201.54,-5 207.54,-5 213.54,-11 213.54,-17 213.54,-17 213.54,-50.28 213.54,-50.28 213.54,-56.28 207.54,-62.28 201.54,-62.28"/>
+<text xml:space="preserve" text-anchor="start" x="84.27" y="-45.14" font-family="DejaVu Sans" font-weight="bold" font-size="10.00" fill="#cdd6f4">Phase 0 · Fundament</text>
+<text xml:space="preserve" text-anchor="start" x="118.77" y="-35.14" font-family="DejaVu Sans" font-size="10.00" fill="#a6e3a1">✔ erledigt</text>
+<text xml:space="preserve" text-anchor="start" x="95.14" y="-25.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">Pipeline, Vokabular,</text>
+<text xml:space="preserve" text-anchor="start" x="101.89" y="-15.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">Monitoring, 3070</text>
+</g>
+<!-- p1 -->
+<g id="node2" class="node">
+<title>p1</title>
+<path fill="#313244" stroke="#a6e3a1" d="M458.33,-67.28C458.33,-67.28 327.29,-67.28 327.29,-67.28 321.29,-67.28 315.29,-61.28 315.29,-55.28 315.29,-55.28 315.29,-12 315.29,-12 315.29,-6 321.29,0 327.29,0 327.29,0 458.33,0 458.33,0 464.33,0 470.33,-6 470.33,-12 470.33,-12 470.33,-55.28 470.33,-55.28 470.33,-61.28 464.33,-67.28 458.33,-67.28"/>
+<text xml:space="preserve" text-anchor="start" x="326.81" y="-50.14" font-family="DejaVu Sans" font-weight="bold" font-size="10.00" fill="#cdd6f4">Phase 1 · Lernnachweis</text>
+<text xml:space="preserve" text-anchor="start" x="368.44" y="-40.14" font-family="DejaVu Sans" font-size="10.00" fill="#a6e3a1">✔ erledigt</text>
+<text xml:space="preserve" text-anchor="start" x="351.19" y="-30.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">Modell lernt, gibt</text>
+<text xml:space="preserve" text-anchor="start" x="345.94" y="-20.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">deutschen Text aus</text>
+<text xml:space="preserve" text-anchor="start" x="356.06" y="-10.14" font-family="DejaVu Sans" font-size="10.00" fill="#f9e2af">WER 96–156 %</text>
+</g>
+<!-- p0&#45;&gt;p1 -->
+<g id="edge1" class="edge">
+<title>p0&#45;&gt;p1</title>
+<path fill="none" stroke="#89b4fa" stroke-width="2" d="M213.79,-33.64C241.83,-33.64 274.47,-33.64 304.1,-33.64"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="2" points="303.84,-36.44 311.84,-33.64 303.84,-30.84 303.84,-36.44"/>
+</g>
+<!-- p2 -->
+<g id="node3" class="node">
+<title>p2</title>
+<path fill="#313244" stroke="#89b4fa" d="M660.37,-67.28C660.37,-67.28 511.33,-67.28 511.33,-67.28 505.33,-67.28 499.33,-61.28 499.33,-55.28 499.33,-55.28 499.33,-12 499.33,-12 499.33,-6 505.33,0 511.33,0 511.33,0 660.37,0 660.37,0 666.37,0 672.37,-6 672.37,-12 672.37,-12 672.37,-55.28 672.37,-55.28 672.37,-61.28 666.37,-67.28 660.37,-67.28"/>
+<text xml:space="preserve" text-anchor="start" x="510.85" y="-50.14" font-family="DejaVu Sans" font-weight="bold" font-size="10.00" fill="#cdd6f4">Phase 2 · sauberer Korpus</text>
+<text xml:space="preserve" text-anchor="start" x="536.73" y="-40.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">eigene Zeitstempel,</text>
+<text xml:space="preserve" text-anchor="start" x="553.98" y="-30.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">10 h Deutsch</text>
+<text xml:space="preserve" text-anchor="start" x="556.6" y="-20.14" font-family="DejaVu Sans" font-size="10.00" fill="#89b4fa">läuft gerade</text>
+<text xml:space="preserve" text-anchor="start" x="524.35" y="-10.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">Erwartung: WER 60–85 %</text>
+</g>
+<!-- p1&#45;&gt;p2 -->
+<g id="edge2" class="edge">
+<title>p1&#45;&gt;p2</title>
+<path fill="none" stroke="#89b4fa" stroke-width="2" d="M470.69,-33.64C476.52,-33.64 482.45,-33.64 488.38,-33.64"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="2" points="488.02,-36.44 496.02,-33.64 488.02,-30.84 488.02,-36.44"/>
+</g>
+<!-- p3 -->
+<g id="node4" class="node">
+<title>p3</title>
+<path fill="#313244" stroke="#45475a" d="M844.41,-67.28C844.41,-67.28 713.37,-67.28 713.37,-67.28 707.37,-67.28 701.37,-61.28 701.37,-55.28 701.37,-55.28 701.37,-12 701.37,-12 701.37,-6 707.37,0 713.37,0 713.37,0 844.41,0 844.41,0 850.41,0 856.41,-6 856.41,-12 856.41,-12 856.41,-55.28 856.41,-55.28 856.41,-61.28 850.41,-67.28 844.41,-67.28"/>
+<text xml:space="preserve" text-anchor="start" x="721.89" y="-50.14" font-family="DejaVu Sans" font-weight="bold" font-size="10.00" fill="#cdd6f4">Phase 3 · brauchbar</text>
+<text xml:space="preserve" text-anchor="start" x="712.89" y="-40.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">50–100 h + 40–60 Epochen</text>
+<text xml:space="preserve" text-anchor="start" x="742.89" y="-30.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">A100 gemietet</text>
+<text xml:space="preserve" text-anchor="start" x="745.14" y="-20.14" font-family="DejaVu Sans" font-size="10.00" fill="#f9e2af">WER 30–45 %</text>
+<text xml:space="preserve" text-anchor="start" x="744.01" y="-10.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">≈ 2–3 Wochen</text>
+</g>
+<!-- p2&#45;&gt;p3 -->
+<g id="edge3" class="edge">
+<title>p2&#45;&gt;p3</title>
+<path fill="none" stroke="#89b4fa" stroke-width="2" d="M672.87,-33.64C678.6,-33.64 684.38,-33.64 690.12,-33.64"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="2" points="690.07,-36.44 698.07,-33.64 690.07,-30.84 690.07,-36.44"/>
+</g>
+<!-- p4 -->
+<g id="node5" class="node">
+<title>p4</title>
+<path fill="#313244" stroke="#45475a" d="M1031.45,-67.28C1031.45,-67.28 897.41,-67.28 897.41,-67.28 891.41,-67.28 885.41,-61.28 885.41,-55.28 885.41,-55.28 885.41,-12 885.41,-12 885.41,-6 891.41,0 897.41,0 897.41,0 1031.45,0 1031.45,0 1037.45,0 1043.45,-6 1043.45,-12 1043.45,-12 1043.45,-55.28 1043.45,-55.28 1043.45,-61.28 1037.45,-67.28 1031.45,-67.28"/>
+<text xml:space="preserve" text-anchor="start" x="897.31" y="-50.14" font-family="DejaVu Sans" font-weight="bold" font-size="10.00" fill="#cdd6f4">Phase 4 · Sprachmodell</text>
+<text xml:space="preserve" text-anchor="start" x="896.93" y="-40.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">LLM&#45;Decoder (Qwen/Llama)</text>
+<text xml:space="preserve" text-anchor="start" x="934.81" y="-30.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">+ Rescoring</text>
+<text xml:space="preserve" text-anchor="start" x="930.68" y="-20.14" font-family="DejaVu Sans" font-size="10.00" fill="#f9e2af">WER 25–35 %</text>
+<text xml:space="preserve" text-anchor="start" x="929.56" y="-10.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">≈ 3–4 Wochen</text>
+</g>
+<!-- p3&#45;&gt;p4 -->
+<g id="edge4" class="edge">
+<title>p3&#45;&gt;p4</title>
+<path fill="none" stroke="#89b4fa" stroke-width="2" d="M856.66,-33.64C862.56,-33.64 868.54,-33.64 874.5,-33.64"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="2" points="874.17,-36.44 882.17,-33.64 874.17,-30.84 874.17,-36.44"/>
+</g>
+<!-- p5 -->
+<g id="node6" class="node">
+<title>p5</title>
+<path fill="#45475a" stroke="#a6e3a1" d="M1218.49,-67.28C1218.49,-67.28 1084.45,-67.28 1084.45,-67.28 1078.45,-67.28 1072.45,-61.28 1072.45,-55.28 1072.45,-55.28 1072.45,-12 1072.45,-12 1072.45,-6 1078.45,0 1084.45,0 1084.45,0 1218.49,0 1218.49,0 1224.49,0 1230.49,-6 1230.49,-12 1230.49,-12 1230.49,-55.28 1230.49,-55.28 1230.49,-61.28 1224.49,-67.28 1218.49,-67.28"/>
+<text xml:space="preserve" text-anchor="start" x="1083.97" y="-50.14" font-family="DejaVu Sans" font-weight="bold" font-size="10.00" fill="#cdd6f4">Phase 5 · personalisiert</text>
+<text xml:space="preserve" text-anchor="start" x="1095.6" y="-40.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">LoRA auf deinen Daten</text>
+<text xml:space="preserve" text-anchor="start" x="1087.72" y="-30.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">5–10 h eigene Aufnahmen</text>
+<text xml:space="preserve" text-anchor="start" x="1106.85" y="-20.14" font-family="DejaVu Sans" font-size="10.00" fill="#a6e3a1">bei dir zuverlässig</text>
+<text xml:space="preserve" text-anchor="start" x="1116.6" y="-10.14" font-family="DejaVu Sans" font-size="10.00" fill="#cdd6f4">≈ 4–6 Wochen</text>
+</g>
+<!-- p4&#45;&gt;p5 -->
+<g id="edge5" class="edge">
+<title>p4&#45;&gt;p5</title>
+<path fill="none" stroke="#89b4fa" stroke-width="2" d="M1043.9,-33.64C1049.75,-33.64 1055.68,-33.64 1061.58,-33.64"/>
+<polygon fill="#89b4fa" stroke="#89b4fa" stroke-width="2" points="1061.14,-36.44 1069.14,-33.64 1061.14,-30.84 1061.14,-36.44"/>
+</g>
+<!-- legend -->
+<g id="node7" class="node">
+<title>legend</title>
+<polygon fill="#11111b" stroke="#45475a" points="280.29,-142.78 0,-142.78 0,-80.5 286.29,-80.5 286.29,-136.78 280.29,-142.78"/>
+<polyline fill="none" stroke="#45475a" points="280.29,-142.78 280.29,-136.78"/>
+<polyline fill="none" stroke="#45475a" points="286.29,-136.78 280.29,-136.78"/>
+<text xml:space="preserve" text-anchor="start" x="60.64" y="-126.59" font-family="DejaVu Sans" font-weight="bold" font-size="9.00" fill="#7f849c">WER</text>
+<text xml:space="preserve" text-anchor="start" x="83.14" y="-126.59" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c"> = Wortfehlerrate. 100 % heißt:</text>
+<text xml:space="preserve" text-anchor="start" x="48.64" y="-117.59" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">jedes Wort falsch, eingefügt oder fehlend.</text>
+<text xml:space="preserve" text-anchor="start" x="53.89" y="-108.59" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">Unter 30 % wird es für dich brauchbar,</text>
+<text xml:space="preserve" text-anchor="start" x="58.02" y="-99.59" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">unter 20 % ist es gut. Zum Vergleich:</text>
+<text xml:space="preserve" text-anchor="start" x="11.52" y="-90.59" font-family="DejaVu Sans" font-size="9.00" fill="#7f849c">das englische Modell liegt bei 20 % – nach 438 h Training.</text>
+</g>
+</g>
+</svg>
+</div>
+  <table>
+    <tr><th>Phase</th><th>Was</th><th>Zeitraum</th><th class="w">WER</th><th>Status</th></tr>
+    <tr class="done"><td>0 · Fundament</td><td>Pipeline, Vokabular, Monitoring, 3070</td><td>erledigt</td><td class="w">–</td><td><span class="pill ok">fertig</span></td></tr>
+    <tr class="done"><td>1 · Lernnachweis</td><td>Modell lernt, gibt deutschen Text aus</td><td>erledigt</td><td class="w">96–156 %</td><td><span class="pill ok">fertig</span></td></tr>
+    <tr class="now"><td>2 · sauberer Korpus</td><td>eigene Zeitstempel, 9,3&nbsp;h Deutsch</td><td>04.–06.12.</td><td class="w">60–85 %</td><td><span class="pill run">läuft</span></td></tr>
+    <tr><td>3 · brauchbar</td><td>50–100&nbsp;h, 40–60 Epochen, A100</td><td>Mitte/Ende Dez.</td><td class="w">30–45 %</td><td><span class="pill wait">geplant</span></td></tr>
+    <tr><td>4 · Sprachmodell</td><td>LLM-Decoder + Rescoring</td><td>Anfang Jan.</td><td class="w">25–35 %</td><td><span class="pill wait">geplant</span></td></tr>
+    <tr><td>5 · personalisiert</td><td>LoRA auf deinen Aufnahmen (5–10&nbsp;h)</td><td>Mitte Jan.</td><td class="w">bei dir zuverlässig</td><td><span class="pill wait">geplant</span></td></tr>
+  </table>
+  <div class="note">
+    <b>Maßstab:</b> Das englische Modell erreicht 20&nbsp;% WER – nach 438&nbsp;Stunden Training.
+    Unter 30&nbsp;% ist für dich brauchbar, unter 20&nbsp;% ist gut.
+    <b>WER</b> = Wortfehlerrate; 100&nbsp;% heißt, jedes Wort ist falsch, eingefügt oder fehlend.
+  </div>
+</section>
+
+<section>
+  <h2>Wo wir gerade stehen</h2>
+  <table>
+    <tr><th>Baustein</th><th>Stand</th></tr>
+    <tr><td>Externes Material (MultiVSR, deutsch)</td><td>582&nbsp;h verfügbar · 24 Videos geladen · 9,28&nbsp;h selbst transkribiert</td></tr>
+    <tr><td>Trainingskorpus</td><td>Mundclips werden an den <b>eigenen</b> Zeitstempeln neu geschnitten</td></tr>
+    <tr><td>Eigene Aufnahmen</td><td>2 Sessions · 54 Sätze · 3,9&nbsp;min · Labels aus Prompts (exakt)</td></tr>
+    <tr><td>Trainingsrechner</td><td>RTX 3070 in VM · 8&nbsp;GB · ~1,5&nbsp;min/Epoche auf 10&nbsp;h</td></tr>
+    <tr><td>Monitoring</td><td>lokal: Sessions, Korpus, Material · remote: GPU-Auslastung, Temperatur, Epochen</td></tr>
+  </table>
+</section>
+
+</main>
+<footer>
+  liprec · Trainingsübersicht · Stand 4.&nbsp;Dezember 2026 · Diagramme als Inline-SVG, keine externen Abhängigkeiten
+</footer>
+</body>
+</html>
