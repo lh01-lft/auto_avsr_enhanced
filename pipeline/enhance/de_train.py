@@ -220,14 +220,15 @@ def main() -> int:
         for bi, batch in enumerate(train_loader, start=1):
             if args.limit_batches and bi > args.limit_batches:
                 break
-            inputs = batch["inputs"].to(device)
-            labels_t = batch["targets"].to(device)
-            in_lens = batch["input_lengths"]
-
             for group in optimizer.param_groups:
                 group["lr"] = args.lr * lr_at(global_step)
 
+            # Auch das Kopieren auf die GPU kann scheitern (Fremdprozesse,
+            # Fragmentierung) und gehoert deshalb in den Schutzblock.
             try:
+                inputs = batch["inputs"].to(device, non_blocking=True)
+                labels_t = batch["targets"].to(device, non_blocking=True)
+                in_lens = batch["input_lengths"]
                 with torch.autocast(device_type=device.type, enabled=amp_enabled):
                     loss, loss_ctc, loss_att, acc = model(inputs, in_lens, labels_t)
                 loss = loss / args.grad_accum
