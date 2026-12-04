@@ -99,6 +99,9 @@ def main() -> int:
     ap.add_argument("--weight-decay", type=float, default=0.05)
     ap.add_argument("--ctc-weight", type=float, default=0.1)
     ap.add_argument("--grad-clip", type=float, default=10.0)
+    ap.add_argument("--unfreeze-encoder-layers", type=int, default=0,
+                    help="die letzten N Encoder-Schichten mittrainieren (0 = alle eingefroren); "
+                         "loest das Generalisierungsproblem, braucht mehr VRAM")
     ap.add_argument("--freeze-encoder", action="store_true", default=True,
                     help="Encoder einfrieren: spart massiv VRAM (8-GB-Karten)")
     ap.add_argument("--no-freeze-encoder", dest="freeze_encoder", action="store_false")
@@ -143,6 +146,23 @@ def main() -> int:
                 param.requires_grad_(False)
                 frozen += param.numel()
         print(f"Encoder eingefroren: {frozen/1e6:.0f} Mio. Parameter")
+
+        # Optional die letzten N Encoder-Schichten auftauen: der eingefrorene
+        # englische Encoder traegt deutsche Viseme nicht, deshalb lernt das
+        # Modell sonst nur die Sprachverteilung.
+        if args.unfreeze_encoder_layers > 0:
+            for param in model.proj_encoder.parameters():
+                param.requires_grad_(True)
+            layers = list(getattr(model.encoder, "encoders", []))
+            if not layers:
+                raise SystemExit("Encoder hat kein 'encoders'-Modul -- Namenspruefung noetig")
+            for layer in layers[-args.unfreeze_encoder_layers:]:
+                for param in layer.parameters():
+                    param.requires_grad_(True)
+            trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+            total = sum(p.numel() for p in model.parameters())
+            print(f"Aufgetaut: letzte {args.unfreeze_encoder_layers} Encoder-Schichten + Projektor "
+                  f"-> {trainable/1e6:.0f} von {total/1e6:.0f} Mio. Parametern trainierbar")
     model.to(device)
     amp_enabled = bool(args.amp) and device.type == "cuda"
     scaler = torch.cuda.amp.GradScaler(enabled=amp_enabled)
