@@ -280,8 +280,10 @@ def api_corpus_videos() -> Response:
     items = []
     for video, rows in groups.items():
         est = sum(int(float(r[2])) for r in rows) / FPS / 60
-        measured = [(_duration(Path(r[1]).name, _clip_path(r))) for r in rows]
-        have = [m for m in measured if m > 0]
+        # Nur gecachte Dauern: 2282 ffprobe-Aufrufe haetten den Endpunkt
+        # minutenlang blockiert. Gemessen wird auf Knopfdruck (corpus/validate).
+        measured = [_durations.get(Path(r[1]).name) for r in rows]
+        have = [m for m in measured if m]
         items.append({
             "video": video,
             "clips": len(rows),
