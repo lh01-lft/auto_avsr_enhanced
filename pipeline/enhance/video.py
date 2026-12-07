@@ -49,7 +49,8 @@ def read_video_rgb(path: str | Path, max_frames: int | None = None) -> np.ndarra
 
 
 def read_video_rgb_range(
-    path: str | Path, start: float = 0.0, duration: float | None = None
+    path: str | Path, start: float = 0.0, duration: float | None = None,
+    fps: float | None = None,
 ) -> np.ndarray:
     """Frames ab ``start`` (Sekunden), optional ``duration`` lang.
 
@@ -63,6 +64,11 @@ def read_video_rgb_range(
     cmd += ["-i", str(path)]
     if duration:
         cmd += ["-t", f"{duration:.3f}"]
+    if fps:
+        # Quellvideos haben 24/25/30/50 fps; das Modell wurde auf 25 fps
+        # trainiert. Ohne Umsampling laufen Mundbewegungen zu schnell oder
+        # zu langsam und die Features passen nicht mehr.
+        cmd += ["-vf", f"fps={fps:g}"]
     cmd += ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     frame_bytes = width * height * 3

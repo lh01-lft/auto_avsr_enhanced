@@ -53,7 +53,7 @@ def _process_clip(job: tuple[str, str, float, float, str, str]) -> dict:
     out_video = Path(out_dir) / "cstm_video_seg24s" / f"{name}.mp4"
     out_text = Path(out_dir) / "cstm_text_seg24s" / f"{name}.txt"
     try:
-        frames = read_video_rgb_range(video_path, start, duration)
+        frames = read_video_rgb_range(video_path, start, duration, fps=FPS)
         if len(frames) < 8:
             return {"name": name, "status": "zu_kurz", "frames": len(frames)}
         landmarks = _LOADER.landmarks_detector(frames)
